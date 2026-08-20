@@ -61,6 +61,8 @@ repositories {
     strictMaven("https://repo.spongepowered.org/repository/maven-public", "Sponge", "org.spongepowered")
     maven("https://maven.parchmentmc.org") { name = "ParchmentMC" }
     maven("https://maven.terraformersmc.com/releases/") { name = "TerraformersMC" }
+    // Mod Menu's optional text-placeholder integration resolves from Nucleoid's Maven.
+    maven("https://maven.nucleoid.xyz") { name = "Nucleoid" }
 }
 
 tasks.processResources {
