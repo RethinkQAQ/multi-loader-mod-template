@@ -199,6 +199,15 @@ if "$cygwin" || "$msys" ; then
 fi
 
 
+# ForgeGradle's legacy Mavenizer starts a child JVM that inherits JAVA_TOOL_OPTIONS.
+# Keep its source decoding deterministic on Windows and other non-UTF-8 systems.
+if [ -n "${JAVA_TOOL_OPTIONS:-}" ]; then
+    JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS -Dfile.encoding=UTF-8"
+else
+    JAVA_TOOL_OPTIONS="-Dfile.encoding=UTF-8"
+fi
+export JAVA_TOOL_OPTIONS
+
 # Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
 DEFAULT_JVM_OPTS='"-Xmx64m" "-Xms64m"'
 
