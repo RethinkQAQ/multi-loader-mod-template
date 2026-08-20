@@ -1,31 +1,34 @@
+import org.gradle.api.attributes.Attribute
+
 plugins {
-    id("java")
-    id("idea")
+    java
+    idea
     id("multiloader-common")
 }
 
-val commonJava: Configuration by configurations.creating {
-    isCanBeResolved = true
+val commonPath = ":common:${commonMod.mc}"
+val commonSourceKind = Attribute.of("com.rethinkqaq.modtemplate.source-kind", String::class.java)
+val commonJavaDependencies = configurations.dependencyScope("commonJavaDependencies")
+val commonResourcesDependencies = configurations.dependencyScope("commonResourcesDependencies")
+val commonJava = configurations.resolvable("commonJava") {
+    extendsFrom(commonJavaDependencies.get())
+    attributes.attribute(commonSourceKind, "java")
 }
-val commonResources: Configuration by configurations.creating {
-    isCanBeResolved = true
+val commonResources = configurations.resolvable("commonResources") {
+    extendsFrom(commonResourcesDependencies.get())
+    attributes.attribute(commonSourceKind, "resources")
 }
 
 dependencies {
-    val commonPath = common.hierarchy.toString()
-    compileOnly(project(path = commonPath))
-    commonJava(project(path = commonPath, configuration = "commonJava"))
-    commonResources(project(path = commonPath, configuration = "commonResources"))
+    val commonJavaProject = project.dependencies.project(commonPath)
+    val commonResourcesProject = project.dependencies.project(commonPath)
+    add(commonJavaDependencies.name, commonJavaProject)
+    add(commonResourcesDependencies.name, commonResourcesProject)
 }
 
-tasks {
-    compileJava {
-        dependsOn(commonJava)
-        source(commonJava)
-    }
-
-    processResources {
-        dependsOn(commonResources)
-        from(commonResources)
-    }
+tasks.compileJava {
+    source(commonJava)
+}
+tasks.processResources {
+    from(commonResources)
 }

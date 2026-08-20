@@ -1,58 +1,79 @@
-plugins {
-    `multiloader-loader`
-    id("net.neoforged.moddev.legacyforge") version "2.0.107"
-    kotlin("jvm") version "2.2.0"
-    id("com.google.devtools.ksp") version "2.2.0-2.0.2"
-    id("dev.kikugie.fletching-table") version "0.1.0-alpha.13"
+import net.minecraftforge.jarjar.gradle.JarJar
+import net.minecraftforge.renamer.gradle.RenamerExtension
+import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.api.publish.tasks.GenerateModuleMetadata
+
+buildscript {
+    repositories { maven("https://maven.minecraftforge.net/") }
+    dependencies { classpath("net.minecraftforge:renamer-gradle:1.1.2") }
 }
 
-legacyForge {
-    enable {
-        forgeVersion = "${mod.mc}-${commonMod.dep("forge")}"
-    }
+plugins {
+    id("multiloader-loader")
+    id("net.minecraftforge.gradle") version "[7.0.29,8.0)"
+    id("net.minecraftforge.jarjar") version "0.2.3"
+}
+
+val legacyObfuscation = stonecutter.eval(commonMod.mc, "<=1.20.4")
+if (legacyObfuscation) pluginManager.apply("net.minecraftforge.renamer")
+
+minecraft {
+    mappings("official", commonMod.mc)
+}
+
+repositories {
+    minecraft.mavenizer(this)
+    maven(fg.forgeMaven)
+    maven(fg.minecraftLibsMaven)
 }
 
 dependencies {
-    compileOnly("org.jetbrains:annotations:24.1.0")
-    annotationProcessor("org.spongepowered:mixin:0.8.5-SNAPSHOT:processor")
-    modImplementation("dev.isxander:yet-another-config-lib:${commonMod.dep("yacl")}-forge")
-    implementation("me.xdrop:fuzzywuzzy:1.4.0")
-    jarJar("me.xdrop:fuzzywuzzy:1.4.0")
-    runtimeOnly("me.xdrop:fuzzywuzzy:1.4.0")
+    implementation(minecraft.dependency("net.minecraftforge:forge:${commonMod.mc}-${commonMod.dep("forge")}"))
 }
 
-legacyForge {
-    runs {
-        register("client") {
-            client()
-            ideName = "Forge Client (${project.path})"
-        }
-        register("server") {
-            server()
-            ideName = "Forge Server (${project.path})"
+jarJar.register {
+    archiveClassifier = if (legacyObfuscation) "slim" else null
+}
+val jarJarTask = tasks.named<JarJar>("jarJar")
+
+// Registering the JarJar container creates the dedicated dependency configuration.
+configureMixinSupport(MixinTarget.FORGE)
+
+if (legacyObfuscation) {
+    val renamerExtension = extensions.getByType<RenamerExtension>()
+    renamerExtension.enableMixinRefmaps {
+        config("${commonMod.id}.mixins.json")
+        config("${commonMod.id}.forge.mixins.json")
+    }
+    renamerExtension.mappings(minecraft.dependency.toSrg)
+    val productionJar = renamerExtension.classes("renameJar", jarJarTask) {
+        archiveClassifier.set("all")
+        mappings(renamerExtension.mixin.generatedMappings)
+    }
+    tasks.named("build") { dependsOn(productionJar) }
+    afterEvaluate {
+        publishing.publications.named<MavenPublication>("mavenJava") {
+            artifacts.clear()
+            artifact(productionJar) { classifier = null }
+            artifact(tasks.named("sourcesJar"))
         }
     }
-
-    parchment {
-        commonMod.depOrNull("parchment")?.let {
-            mappingsVersion = it
-            minecraftVersion = commonMod.mc
-        }
-    }
-
-    mods {
-        register(commonMod.id) {
-            sourceSet(sourceSets.main.get())
+} else {
+    afterEvaluate {
+        publishing.publications.named<MavenPublication>("mavenJava") {
+            artifacts.clear()
+            artifact(jarJarTask) { classifier = null }
+            artifact(tasks.named("sourcesJar"))
         }
     }
 }
 
-sourceSets.main {
-    resources.srcDir("src/generated/resources")
+tasks.jar {
+    archiveClassifier = "slim"
+    manifest.attributes["MixinConfigs"] = "${commonMod.id}.mixins.json,${commonMod.id}.forge.mixins.json"
 }
 
-tasks {
-    jar {
-        finalizedBy("reobfJar")
-    }
-}
+// The Maven publication intentionally replaces the Java component's slim jar
+// with the production JarJar/Renamer output. Gradle module metadata cannot model
+// that artifact replacement, while the generated Maven POM can.
+tasks.withType<GenerateModuleMetadata>().configureEach { enabled = false }

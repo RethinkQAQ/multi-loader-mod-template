@@ -1,28 +1,26 @@
-modLoader = "javafml"
-loaderVersion = "*"
-license = "${modLicense}"
-issueTrackerURL = "${modGitHub}/issues"
+modLoader="javafml"
+loaderVersion="[${neoForgeMinVersion},)"
+license="${modLicense}"
+issueTrackerURL="https://github.com/${modGitHub}/issues"
 
 [[mods]]
-modId = "${modId}"
-version = "${modVersion}"
-displayName = "${modName}"
-authors = "${modAuthor}"
-description = "${modDescription}"
-logoFile = ""
-logoBlur = false
-displayURL = ""
+modId="${modId}"
+version="${modVersion}"
+displayName="${modName}"
+authors="${modAuthor}"
+description='''${modDescription}'''
+displayURL="https://github.com/${modGitHub}"
 
-[[dependencies.${ modId }]]
-modId = "neoforge"
-type = "required"
-versionRange = "*"
-ordering = "NONE"
-side = "BOTH"
+[[dependencies.${modId}]]
+modId="neoforge"
+type="required"
+versionRange="[${neoForgeMinVersion},)"
+ordering="NONE"
+side="BOTH"
 
-[[dependencies.${ modId }]]
-modId = "minecraft"
-type = "required"
-versionRange = "[${minMinecraftVersion},)"
-ordering = "NONE"
-side = "BOTH"
+[[dependencies.${modId}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraftVersionRangeNeoForge}"
+ordering="NONE"
+side="BOTH"

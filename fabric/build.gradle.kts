@@ -1,42 +1,47 @@
 plugins {
-    `multiloader-loader`
-    id("fabric-loom") version "1.11-SNAPSHOT"
-    kotlin("jvm") version "2.2.0"
-    id("com.google.devtools.ksp") version "2.2.0-2.0.2"
-    id("dev.kikugie.fletching-table.fabric") version "0.1.0-alpha.14"
-}
-
-stonecutter {
-
+    id("multiloader-loader")
+    id("fabric-loom-compat")
 }
 
 dependencies {
     minecraft("com.mojang:minecraft:${commonMod.mc}")
-    mappings(loom.layered {
-        officialMojangMappings()
-        commonMod.depOrNull("parchment")?.let { parchmentVersion ->
-            parchment("org.parchmentmc.data:parchment-${commonMod.mc}:$parchmentVersion@zip")
+    if (!commonMod.unobfuscated) {
+        mappings(loom.layered {
+            officialMojangMappings()
+            if (!providers.gradleProperty("skipOptionalDependencies").isPresent) {
+                commonMod.depOrNull("parchment")?.let { parchmentVersion ->
+                    parchment("org.parchmentmc.data:parchment-${commonMod.mc}:$parchmentVersion@zip")
+                }
+            }
+        })
+    }
+    modImplementation("net.fabricmc:fabric-loader:${commonMod.dep("fabric-loader")}")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${commonMod.dep("fabric-api")}")
+    if (!providers.gradleProperty("skipOptionalDependencies").isPresent) {
+        commonMod.depOrNull("modmenu")?.let { modLocalRuntime("com.terraformersmc:modmenu:$it") }
+    }
+}
+
+configureMixinSupport(MixinTarget.FABRIC)
+
+if (!commonMod.unobfuscated) {
+    loom {
+        mixin {
+            useLegacyMixinAp.set(true)
+            defaultRefmapName.set("${commonMod.id}.refmap.json")
         }
-    })
-
-    modImplementation("net.fabricmc:fabric-loader:${commonMod.dep("fabric_loader")}")
-    modApi("net.fabricmc.fabric-api:fabric-api:${commonMod.dep("fabric_api")}+${commonMod.mc}")
-
-    // Required dependencies
-    modImplementation("com.terraformersmc:modmenu:${commonMod.dep("modmenu")}")
+    }
 }
 
 loom {
     runs {
-        getByName("client") {
+        named("client") {
             client()
-            configName = "Fabric Client"
+            configName = "Fabric Client ${commonMod.mc}"
             ideConfigGenerated(true)
+            runDir("runs/client")
         }
-        getByName("server") {
-            server()
-            configName = "Fabric Server"
-            ideConfigGenerated(true)
-        }
+        named("server") { isIdeConfigGenerated = false }
     }
 }
+tasks.matching { it.name == "runServer" }.configureEach { enabled = false }

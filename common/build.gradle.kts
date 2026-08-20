@@ -1,58 +1,55 @@
+import org.gradle.api.attributes.Attribute
+
 plugins {
     id("multiloader-common")
-    id("fabric-loom") version "1.11-SNAPSHOT"
-    kotlin("jvm") version "2.2.0"
-    id("com.google.devtools.ksp") version "2.2.0-2.0.2"
-    id("dev.kikugie.fletching-table.fabric") version "0.1.0-alpha.14"
+    id("fabric-loom-compat")
 }
 
 stonecutter {
-
-}
-
-fletchingTable {
-    j52j.register("main") {
-        extension("json", "**/*.json5")
-    }
-}
-
-loom {
-    mixin {
-        useLegacyMixinAp = false
+    replacements.string(stonecutter.eval(commonMod.mc, ">=1.21.11")) {
+        replace("ResourceLocation", "Identifier")
     }
 }
 
 dependencies {
-    minecraft(group = "com.mojang", name = "minecraft", version = commonMod.mc)
-    mappings(loom.layered {
-        officialMojangMappings()
-        commonMod.depOrNull("parchment")?.let { parchmentVersion ->
-            parchment("org.parchmentmc.data:parchment-${commonMod.mc}:$parchmentVersion@zip")
+    minecraft("com.mojang:minecraft:${commonMod.mc}")
+    if (!commonMod.unobfuscated) {
+        mappings(loom.layered {
+            officialMojangMappings()
+            if (!providers.gradleProperty("skipOptionalDependencies").isPresent) {
+                commonMod.depOrNull("parchment")?.let { parchmentVersion ->
+                    parchment("org.parchmentmc.data:parchment-${commonMod.mc}:$parchmentVersion@zip")
+                }
+            }
+        })
+    }
+}
+
+configureMixinSupport(MixinTarget.COMMON)
+
+if (!commonMod.unobfuscated) {
+    loom {
+        mixin {
+            useLegacyMixinAp.set(true)
+            defaultRefmapName.set("${commonMod.id}.refmap.json")
         }
-    })
-
-    compileOnly("org.spongepowered:mixin:0.8.5")
-    modCompileOnly("net.fabricmc:fabric-loader:${commonMod.dep("fabric_loader")}")
+    }
 }
 
-val commonJava: Configuration by configurations.creating {
-    isCanBeResolved = false
-    isCanBeConsumed = true
+val commonSourceKind = Attribute.of("com.rethinkqaq.modtemplate.source-kind", String::class.java)
+val commonJava = configurations.consumable("commonJava") {
+    attributes.attribute(commonSourceKind, "java")
+}
+val commonResources = configurations.consumable("commonResources") {
+    attributes.attribute(commonSourceKind, "resources")
 }
 
-val commonResources: Configuration by configurations.creating {
-    isCanBeResolved = false
-    isCanBeConsumed = true
-}
-
+val generatedMain = layout.buildDirectory.dir("generated/stonecutter/main")
 artifacts {
-    afterEvaluate {
-        val mainSourceSet = sourceSets.main.get()
-        mainSourceSet.java.sourceDirectories.files.forEach {
-            add(commonJava.name, it)
-        }
-        mainSourceSet.resources.sourceDirectories.files.forEach {
-            add(commonResources.name, it)
-        }
+    add(commonJava.name, generatedMain.map { it.dir("java") }) {
+        builtBy(tasks.named("stonecutterGenerate"))
+    }
+    add(commonResources.name, generatedMain.map { it.dir("resources") }) {
+        builtBy(tasks.named("stonecutterGenerate"))
     }
 }

@@ -1,35 +1,21 @@
 {
   "schemaVersion": 1,
-  "id": "${mod_id}",
-  "version": "${version}",
-  "name": "${mod_name}",
-  "description": "${description}",
-  "authors": [
-    "${mod_author}"
-  ],
+  "id": "${modId}",
+  "version": "${modVersion}",
+  "name": "${modName}",
+  "description": "${modDescription}",
+  "authors": ["${modAuthor}"],
   "contact": {
-    "homepage": "https://fabricmc.net/",
-    "sources": "https://github.com/FabricMC/fabric-example-mod"
+    "sources": "https://github.com/${modGitHub}",
+    "issues": "https://github.com/${modGitHub}/issues"
   },
-  "license": "${license}",
-  "icon": "${mod_id}.png",
+  "license": "${modLicense}",
   "environment": "*",
-  "entrypoints": {
-    "main": [
-      "com.example.examplemod.Examplemod"
-    ]
-  },
-  "mixins": [
-    "${mod_id}.mixins.json",
-    "${mod_id}.fabric.mixins.json"
-  ],
+  "entrypoints": { "main": ["com.rethinkqaq.modtemplate.ModTemplateFabric"] },
+  "mixins": ["${modId}.mixins.json", "${modId}.fabric.mixins.json"],
   "depends": {
-    "fabricloader": ">=${fabric_loader_version}",
-    "fabric-api": "*",
-    "minecraft": "${minecraft_version}",
-    "java": ">=${java_version}"
-  },
-  "suggests": {
-    "another-mod": "*"
+    "fabricloader": ">=${fabricLoaderMinVersion}",
+    "minecraft": "${minecraftVersionRangeFabric}",
+    "java": ">=${javaVersion}"
   }
 }

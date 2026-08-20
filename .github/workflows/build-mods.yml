@@ -1,0 +1,132 @@
+name: Reusable Minecraft build
+
+on:
+  workflow_call:
+    outputs:
+      artifact_name:
+        value: ${{ jobs.build.outputs.artifact_name }}
+      publish_matrix:
+        value: ${{ jobs.build.outputs.publish_matrix }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.version.outputs.artifact_name }}
+      publish_matrix: ${{ steps.manifest.outputs.publish_matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Set build version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            echo "BUILD_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+            echo "BUILD_SUFFIX=" >> "$GITHUB_ENV"
+          else
+            echo "BUILD_VERSION=$(grep '^mod.version=' gradle.properties | cut -d= -f2-)" >> "$GITHUB_ENV"
+            echo "BUILD_SUFFIX=build.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          fi
+          echo "artifact_name=mod-jars-staging" >> "$GITHUB_OUTPUT"
+
+      - name: Validate version metadata
+        run: ./gradlew validateVersionProperties --no-daemon --stacktrace
+
+      - name: Check license headers
+        run: ./gradlew licenseCheck --no-daemon --stacktrace
+
+      - name: Build all enabled targets
+        run: >-
+          ./gradlew build
+          -Pmod.version="$BUILD_VERSION"
+          -Pbuild.number="$BUILD_SUFFIX"
+          --parallel --build-cache --no-daemon --stacktrace
+
+      - name: Collect jars and publishing matrix
+        id: manifest
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+
+          def properties(path):
+              result = {}
+              for line in path.read_text(encoding='utf-8').splitlines():
+                  line = line.strip()
+                  if line and not line.startswith('#') and '=' in line:
+                      key, value = line.split('=', 1)
+                      result[key.strip()] = value.strip()
+              return result
+
+          staging = Path('artifacts')
+          combined = Path('combined-artifacts')
+          staging.mkdir(exist_ok=True)
+          combined.mkdir(exist_ok=True)
+          matrix = []
+
+          for config_file in sorted(Path('versions').glob('*/gradle.properties')):
+              config = properties(config_file)
+              mc = config['minecraft_version']
+              publish_versions = [v.strip() for v in config['publish_version'].split(',') if v.strip()]
+              enabled = [v.strip() for v in config['enable_platforms'].split(',') if v.strip()]
+              for loader in enabled:
+                  jars = []
+                  for jar in sorted((Path(loader) / 'versions' / mc / 'build' / 'libs').glob('*.jar')):
+                      if any(token in jar.name for token in ('-sources.jar', '-javadoc.jar', '-dev.jar', '-slim.jar')):
+                          continue
+                      jars.append(jar)
+                  if not jars:
+                      raise SystemExit(f'No publishable jar for {loader} {mc}')
+                  group = f'{loader}-{mc}'
+                  target = staging / group
+                  target.mkdir(parents=True, exist_ok=True)
+                  for jar in jars:
+                      shutil.copy2(jar, target / jar.name)
+                      flattened = combined / jar.name
+                      if flattened.exists():
+                          raise SystemExit(f'Duplicate flattened jar: {jar.name}')
+                      shutil.copy2(jar, flattened)
+                  matrix.append({
+                      'group': group,
+                      'loader': loader,
+                      'minecraft_version': mc,
+                      'game_versions': '\n'.join(publish_versions),
+                      'platform_version': f'{os.environ["BUILD_VERSION"]}-mc{mc}-{loader}',
+                      'path': group,
+                  })
+
+          if not matrix:
+              raise SystemExit('No mod jars were collected')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('publish_matrix=' + json.dumps({'include': matrix}, separators=(',', ':')) + '\n')
+          PY
+
+      - name: Upload commit artifact
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-jars
+          path: combined-artifacts/*.jar
+          if-no-files-found: error
+
+      - name: Upload release staging artifact
+        if: github.event_name == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.artifact_name }}
+          path: |
+            artifacts/
+            combined-artifacts/
+          if-no-files-found: error
