@@ -97,8 +97,16 @@ jobs:
                   target = staging / group
                   target.mkdir(parents=True, exist_ok=True)
                   for jar in jars:
-                      shutil.copy2(jar, target / jar.name)
-                      flattened = combined / jar.name
+                      # ForgeGradle's legacy remapping chain names its final
+                      # production jar `-slim-all.jar`.  `slim-all` is an
+                      # internal classifier, not a user-facing variant; keep
+                      # that final remapped content but publish the canonical
+                      # mod filename without the classifier.
+                      published_name = jar.name
+                      if published_name.endswith('-slim-all.jar'):
+                          published_name = published_name[:-len('-slim-all.jar')] + '.jar'
+                      shutil.copy2(jar, target / published_name)
+                      flattened = combined / published_name
                       if flattened.exists():
                           raise SystemExit(f'Duplicate flattened jar: {jar.name}')
                       shutil.copy2(jar, flattened)

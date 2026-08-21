@@ -165,6 +165,15 @@ gradle.projectsLoaded {
                 from(candidate.layout.buildDirectory.dir("libs")) {
                     include("*.jar")
                     exclude("*-sources.jar", "*-javadoc.jar", "*-dev.jar", "*-slim.jar")
+                    // Forge's legacy remapper emits the final production jar
+                    // as -slim-all; publish it with the normal mod filename.
+                    rename { name ->
+                        if (name.endsWith("-slim-all.jar")) {
+                            name.removeSuffix("-slim-all.jar") + ".jar"
+                        } else {
+                            name
+                        }
+                    }
                 }
             }
         }
