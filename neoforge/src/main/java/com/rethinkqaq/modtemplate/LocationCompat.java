@@ -19,14 +19,25 @@
 
 package com.rethinkqaq.modtemplate;
 
+//? if >=1.21.11 {
+/*import net.minecraft.resources.Identifier;
+*///?} else {
 import net.minecraft.resources.ResourceLocation;
+//?}
 
+/** Demonstrates version preprocessing for NeoForge's mapped location type. */
 public final class LocationCompat {
+    //? if >=1.21.11 {
+    /*public static Identifier create(String path) {
+    *///?} else {
     public static ResourceLocation create(String path) {
-        //? if >=1.21 {
+    //?}
+        //? if <1.21 {
+        /*return new ResourceLocation(Constants.MOD_ID, path);
+        *///?} elif >=1.21.11 {
+        /*return Identifier.fromNamespaceAndPath(Constants.MOD_ID, path);
+        *///?} else {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path);
-        //?} else {
-        /*return new ResourceLocation(Constants.MOD_ID, path);*/
         //?}
     }
 

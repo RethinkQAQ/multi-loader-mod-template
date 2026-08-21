@@ -1,6 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
+  "compatibilityLevel": "${mixinCompatibilityLevel}",
   "package": "com.rethinkqaq.modtemplate.mixin",
   "refmap": "${modId}.refmap.json",
   "mixins": [],

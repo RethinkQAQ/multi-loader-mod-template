@@ -2,6 +2,7 @@ import net.minecraftforge.jarjar.gradle.JarJar
 import net.minecraftforge.renamer.gradle.RenamerExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.tasks.GenerateModuleMetadata
+import org.gradle.kotlin.dsl.withGroovyBuilder
 
 buildscript {
     repositories { maven("https://maven.minecraftforge.net/") }
@@ -19,6 +20,31 @@ if (legacyObfuscation) pluginManager.apply("net.minecraftforge.renamer")
 
 minecraft {
     mappings("official", commonMod.mc)
+}
+
+val runClient = providers.gradleProperty("run.client").map { it.toBoolean() }.orElse(true).get()
+val runServer = providers.gradleProperty("run.server").map { it.toBoolean() }.orElse(true).get()
+
+extensions.getByName("minecraft").withGroovyBuilder {
+    "runs" {
+        fun registerRun(name: String) {
+            "create"(name) {
+                "systemProperties"(mapOf(
+                    "forge.logging.markers" to "SCAN,REGISTRIES,REGISTRYDUMP",
+                    "forge.logging.console.level" to "debug"
+                ))
+                setProperty("workingDir", project.file("run"))
+                setProperty("client", name == "client")
+                "mods" {
+                    "create"(commonMod.id) {
+                        "source"(sourceSets["main"])
+                    }
+                }
+            }
+        }
+        if (runClient) registerRun("client")
+        if (runServer) registerRun("server")
+    }
 }
 
 repositories {

@@ -20,6 +20,7 @@ val commonResources = configurations.resolvable("commonResources") {
 }
 
 dependencies {
+    compileOnly(project(commonPath))
     val commonJavaProject = project.dependencies.project(commonPath)
     val commonResourcesProject = project.dependencies.project(commonPath)
     add(commonJavaDependencies.name, commonJavaProject)

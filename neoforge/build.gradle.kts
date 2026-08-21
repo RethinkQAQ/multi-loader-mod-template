@@ -16,9 +16,19 @@ neoForge {
         }
     }
     runs {
-        register("client") {
-            client()
-            ideName = "NeoForge Client ${commonMod.mc}"
+        if (providers.gradleProperty("run.client").map { it.toBoolean() }.orElse(true).get()) {
+            register("client") {
+                client()
+                ideName = "NeoForge Client ${commonMod.mc}"
+                disableIdeRun()
+            }
+        }
+        if (providers.gradleProperty("run.server").map { it.toBoolean() }.orElse(true).get()) {
+            register("server") {
+                server()
+                ideName = "NeoForge Server ${commonMod.mc}"
+                disableIdeRun()
+            }
         }
     }
     mods {

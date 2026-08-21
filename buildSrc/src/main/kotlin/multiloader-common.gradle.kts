@@ -1,4 +1,5 @@
 import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.api.tasks.JavaExec
 import org.gradle.kotlin.dsl.withGroovyBuilder
 import java.time.Year
 
@@ -36,6 +37,21 @@ extensions.getByName("license").withGroovyBuilder {
     }
 }
 
+val configuredJavaVersion = commonMod.mc.let { version ->
+    val parts = version.split('.').mapNotNull(String::toIntOrNull)
+    val major = parts.getOrElse(0) { 0 }
+    val minor = parts.getOrElse(1) { 0 }
+    val patch = parts.getOrElse(2) { 0 }
+
+    when {
+        major >= 26 -> 25
+        major == 1 && (minor > 20 || (minor == 20 && patch >= 5)) -> 21
+        major == 1 && minor >= 18 -> 17
+        major == 1 && minor >= 17 -> 16
+        else -> 8
+    }
+}
+val mixinCompatibilityLevel = "JAVA_$configuredJavaVersion"
 val buildSuffix = commonMod.propOrNull("build.number")?.trim()?.takeIf(String::isNotEmpty)
 version = listOfNotNull(commonMod.version, buildSuffix, "mc${commonMod.mc}").joinToString("-")
 // Stonecutter branches share the same Gradle project name (the MC version).
@@ -45,8 +61,25 @@ group = "${commonMod.group}.${loader ?: "common"}"
 base { archivesName = "${commonMod.id}-${loader ?: "common"}" }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(commonProject.prop("java.version")!!)
+    toolchain.languageVersion = JavaLanguageVersion.of(configuredJavaVersion)
+    sourceCompatibility = JavaVersion.toVersion(configuredJavaVersion)
+    targetCompatibility = JavaVersion.toVersion(configuredJavaVersion)
     withSourcesJar()
+}
+
+// Keep the Gradle/IDE JVM independent from the JVM used to launch Minecraft.
+// Old Minecraft/loader combinations must run on their supported Java runtime,
+// even when Gradle itself is running on a newer JDK.
+val runJavaLauncher = javaToolchains.launcherFor {
+    languageVersion.set(JavaLanguageVersion.of(configuredJavaVersion))
+}
+tasks.withType<JavaExec>().configureEach {
+    javaLauncher.set(runJavaLauncher)
+}
+gradle.projectsEvaluated {
+    tasks.withType<JavaExec>().configureEach {
+        setExecutable(runJavaLauncher.get().executablePath.asFile.absolutePath)
+    }
 }
 
 repositories {
@@ -76,7 +109,8 @@ tasks.processResources {
         "modLicense" to commonMod.license,
         "modGitHub" to commonMod.github,
         "minecraftVersion" to commonMod.mc,
-        "javaVersion" to commonMod.prop("java.version"),
+        "javaVersion" to configuredJavaVersion.toString(),
+        "mixinCompatibilityLevel" to mixinCompatibilityLevel,
         "minecraftVersionRangeFabric" to (commonMod.propOrNull("minecraft_version_range_fabric") ?: ""),
         "minecraftVersionRangeForge" to (commonMod.propOrNull("minecraft_version_range_forge") ?: ""),
         "minecraftVersionRangeNeoForge" to (commonMod.propOrNull("minecraft_version_range_neoforge") ?: ""),

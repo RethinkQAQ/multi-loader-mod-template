@@ -1,5 +1,20 @@
 import java.util.Properties
 
+private fun String.xmlEscape() = buildString {
+    this@xmlEscape.forEach { character ->
+        append(
+            when (character) {
+                '&' -> "&amp;"
+                '"' -> "&quot;"
+                '\'' -> "&apos;"
+                '<' -> "&lt;"
+                '>' -> "&gt;"
+                else -> character
+            }
+        )
+    }
+}
+
 val isCi = System.getenv("CI") == "true"
 gradle.startParameter.isParallelProjectExecutionEnabled = !isCi
 gradle.startParameter.isBuildCacheEnabled = true
@@ -72,7 +87,7 @@ gradle.projectsLoaded {
         doLast {
             supportedVersions.forEach { version ->
                 val values = versionProperties(version)
-                listOf("enable_platforms", "java.version", "minecraft_version", "publish_version").forEach { key ->
+                listOf("enable_platforms", "minecraft_version", "publish_version").forEach { key ->
                     check(!values.getProperty(key).isNullOrBlank()) {
                         "versions/$version/gradle.properties is missing $key"
                     }
@@ -123,5 +138,75 @@ gradle.projectsLoaded {
     rootProject.tasks.register("licenseCheck") {
         group = "verification"
         dependsOn(licenseTaskPaths)
+    }
+
+    val runClient = providers.gradleProperty("run.client").map { it.toBoolean() }.orElse(true)
+    val runServer = providers.gradleProperty("run.server").map { it.toBoolean() }.orElse(true)
+    val ideRunConfigurations = rootProject.layout.projectDirectory.dir(".idea/runConfigurations")
+    val generateIdeGradleRunConfigurations = rootProject.tasks.register("generateIdeGradleRunConfigurations") {
+        group = "ide"
+        description = "Generates IntelliJ Gradle run configurations for every enabled loader and Minecraft version."
+        inputs.property("run.client", runClient)
+        inputs.property("run.server", runServer)
+        inputs.property("platformVersions", platformVersions.mapValues { it.value.joinToString(",") })
+        outputs.dir(ideRunConfigurations)
+
+        doLast {
+            val directory = ideRunConfigurations.asFile
+            check(directory.exists() || directory.mkdirs()) {
+                "Could not create IntelliJ run configuration directory: ${directory.path}"
+            }
+            directory.listFiles { file ->
+                file.isFile && file.name.startsWith("Stonecutter_Gradle_") && file.extension == "xml"
+            }?.forEach { file ->
+                check(file.delete()) { "Could not remove stale generated run configuration: ${file.path}" }
+            }
+
+            fun writeRunConfiguration(platform: String, minecraftVersion: String, side: String) {
+                val displayPlatform = when (platform) {
+                    "neoforge" -> "NeoForge"
+                    else -> platform.replaceFirstChar(Char::uppercase)
+                }
+                val displaySide = side.replaceFirstChar(Char::uppercase)
+                val taskName = ":$platform:$minecraftVersion:run$displaySide"
+                val configurationName = "$displayPlatform $displaySide $minecraftVersion (Gradle)"
+                val fileName = "Stonecutter_Gradle_${platform}_${minecraftVersion.replace('.', '_')}_${side}.xml"
+                directory.resolve(fileName).writeText(
+                    """
+                    |<component name="ProjectRunConfigurationManager">
+                    |  <configuration default="false" factoryName="Gradle" name="${configurationName.xmlEscape()}" type="GradleRunConfiguration">
+                    |    <ExternalSystemSettings>
+                    |      <option name="executionName" />
+                    |      <option name="externalProjectPath" value="${'$'}PROJECT_DIR${'$'}" />
+                    |      <option name="externalSystemIdString" value="GRADLE" />
+                    |      <option name="scriptParameters" />
+                    |      <option name="taskDescriptions"><list /></option>
+                    |      <option name="taskNames"><list><option value="${taskName.xmlEscape()}" /></list></option>
+                    |      <option name="vmOptions" />
+                    |    </ExternalSystemSettings>
+                    |    <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
+                    |    <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+                    |    <ExternalSystemDebugDisabled>false</ExternalSystemDebugDisabled>
+                    |    <DebugAllEnabled>false</DebugAllEnabled>
+                    |    <RunAsTest>false</RunAsTest>
+                    |    <GradleProfilingDisabled>false</GradleProfilingDisabled>
+                    |    <GradleCoverageDisabled>false</GradleCoverageDisabled>
+                    |    <method v="2" />
+                    |  </configuration>
+                    |</component>
+                    |""".trimMargin() + System.lineSeparator()
+                )
+            }
+
+            platformVersions.forEach { (platform, versions) ->
+                versions.forEach { minecraftVersion ->
+                    if (runClient.get()) writeRunConfiguration(platform, minecraftVersion, "client")
+                    if (runServer.get()) writeRunConfiguration(platform, minecraftVersion, "server")
+                }
+            }
+        }
+    }
+    rootProject.tasks.matching { it.name == "stonecutterIdea" }.configureEach {
+        dependsOn(generateIdeGradleRunConfigurations)
     }
 }

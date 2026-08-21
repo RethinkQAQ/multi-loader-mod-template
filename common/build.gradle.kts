@@ -6,8 +6,16 @@ plugins {
 }
 
 stonecutter {
-    replacements.string(stonecutter.eval(commonMod.mc, ">=1.21.11")) {
-        replace("ResourceLocation", "Identifier")
+    // Minecraft switched the vanilla logging API from Log4j2 to SLF4J in 1.18.2.
+    // Keep shared sources on the modern API and rewrite them for older nodes.
+    replacements.string(stonecutter.eval(commonMod.mc, "<=1.17.1")) {
+        replace("import org.slf4j.LoggerFactory;", "import org.apache.logging.log4j.LogManager;")
+    }
+    replacements.string(stonecutter.eval(commonMod.mc, "<=1.17.1")) {
+        replace("import org.slf4j.Logger;", "import org.apache.logging.log4j.Logger;")
+    }
+    replacements.string(stonecutter.eval(commonMod.mc, "<=1.17.1")) {
+        replace("LoggerFactory.getLogger", "LogManager.getLogger")
     }
 }
 
