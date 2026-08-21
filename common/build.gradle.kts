@@ -21,6 +21,10 @@ stonecutter {
 
 dependencies {
     minecraft("com.mojang:minecraft:${commonMod.mc}")
+    // Shared sources use SLF4J on modern nodes. Older nodes preprocess these
+    // imports to Log4j, but the raw source set is still compiled by Gradle
+    // before Stonecutter's generated source is consumed by loader projects.
+    compileOnly("org.slf4j:slf4j-api:2.0.17")
     if (!commonMod.unobfuscated) {
         mappings(loom.layered {
             officialMojangMappings()

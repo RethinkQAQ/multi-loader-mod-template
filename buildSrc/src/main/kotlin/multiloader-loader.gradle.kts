@@ -27,8 +27,13 @@ dependencies {
     add(commonResourcesDependencies.name, commonResourcesProject)
 }
 
+val generatedPlatformJava = layout.buildDirectory.dir("generated/stonecutter/main/java")
 tasks.compileJava {
-    source(commonJava)
+    // Compile the Stonecutter-generated platform sources instead of the raw
+    // branch sources. This is required for platform-specific preprocessing
+    // such as ResourceLocation/Identifier and legacy mappings.
+    dependsOn("stonecutterGenerate")
+    setSource(files(generatedPlatformJava, commonJava))
 }
 tasks.processResources {
     from(commonResources)

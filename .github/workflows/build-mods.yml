@@ -5,8 +5,6 @@ on:
     outputs:
       artifact_name:
         value: ${{ jobs.build.outputs.artifact_name }}
-      publish_matrix:
-        value: ${{ jobs.build.outputs.publish_matrix }}
 
 permissions:
   contents: read
@@ -16,7 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       artifact_name: ${{ steps.version.outputs.artifact_name }}
-      publish_matrix: ${{ steps.manifest.outputs.publish_matrix }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,12 +53,11 @@ jobs:
           -Pbuild.number="$BUILD_SUFFIX"
           --parallel --build-cache --no-daemon --stacktrace
 
-      - name: Collect jars and publishing matrix
-        id: manifest
+      - name: Collect jars
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, os, shutil
+          import shutil
           from pathlib import Path
 
           def properties(path):
@@ -77,12 +73,17 @@ jobs:
           combined = Path('combined-artifacts')
           staging.mkdir(exist_ok=True)
           combined.mkdir(exist_ok=True)
-          matrix = []
+          registered = set()
+          for line in Path('gradle.properties').read_text(encoding='utf-8').splitlines():
+              if line.startswith('stonecutter_enabled_versions='):
+                  registered = {v.strip() for v in line.split('=', 1)[1].split(',') if v.strip()}
+                  break
 
           for config_file in sorted(Path('versions').glob('*/gradle.properties')):
+              if config_file.parent.name not in registered:
+                  continue
               config = properties(config_file)
               mc = config['minecraft_version']
-              publish_versions = [v.strip() for v in config['publish_version'].split(',') if v.strip()]
               enabled = [v.strip() for v in config['enable_platforms'].split(',') if v.strip()]
               for loader in enabled:
                   jars = []
@@ -101,19 +102,8 @@ jobs:
                       if flattened.exists():
                           raise SystemExit(f'Duplicate flattened jar: {jar.name}')
                       shutil.copy2(jar, flattened)
-                  matrix.append({
-                      'group': group,
-                      'loader': loader,
-                      'minecraft_version': mc,
-                      'game_versions': '\n'.join(publish_versions),
-                      'platform_version': f'{os.environ["BUILD_VERSION"]}-mc{mc}-{loader}',
-                      'path': group,
-                  })
-
-          if not matrix:
+          if not any(combined.iterdir()):
               raise SystemExit('No mod jars were collected')
-          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
-              output.write('publish_matrix=' + json.dumps({'include': matrix}, separators=(',', ':')) + '\n')
           PY
 
       - name: Upload commit artifact

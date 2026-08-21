@@ -40,6 +40,26 @@ val supportedVersions = providers.gradleProperty("stonecutter_enabled_versions")
     .get().split(',').map(String::trim).filter(String::isNotEmpty)
 val allowedPlatforms = setOf("fabric", "forge", "neoforge")
 
+check(supportedVersions.isNotEmpty()) { "stonecutter_enabled_versions must contain at least one version" }
+check(supportedVersions.size == supportedVersions.toSet().size) {
+    "stonecutter_enabled_versions contains duplicate versions"
+}
+val configuredVcsVersion = providers.gradleProperty("stonecutter_vcs_version")
+    .orNull
+    ?.trim()
+    ?.takeIf(String::isNotEmpty)
+val activeVcsVersion = configuredVcsVersion ?: supportedVersions.first()
+check(activeVcsVersion in supportedVersions) {
+    "stonecutter_vcs_version=$activeVcsVersion must also be listed in stonecutter_enabled_versions"
+}
+check(supportedVersions.all { version ->
+    val core = version.substringBefore('-')
+    val parts = core.split('.')
+    parts.size in 2..3 && parts.all { part -> part.isNotEmpty() && part.all(Char::isDigit) }
+}) {
+    "stonecutter_enabled_versions contains an invalid Minecraft version"
+}
+
 fun versionProperties(version: String): Properties = Properties().apply {
     val source = file("versions/$version/gradle.properties")
     check(source.isFile) { "Missing version properties file: ${source.path}" }
@@ -67,10 +87,12 @@ stonecutter {
 
     create(rootProject) {
         versions(*supportedVersions.toTypedArray())
-        vcsVersion = "1.21.1"
+        vcsVersion = activeVcsVersion
         branch("common") { versions(*supportedVersions.toTypedArray()) }
         platformVersions.forEach { (platform, versions) ->
-            branch(platform) { versions(*versions.toTypedArray()) }
+            if (versions.isNotEmpty()) {
+                branch(platform) { versions(*versions.toTypedArray()) }
+            }
         }
     }
 }
@@ -103,6 +125,21 @@ gradle.projectsLoaded {
             }
         }
     }
+    val validateLicenseFile = rootProject.tasks.register("validateLicenseFile") {
+        group = "verification"
+        inputs.file(rootProject.layout.projectDirectory.file("LICENSE"))
+        doLast {
+            val license = rootProject.file("LICENSE")
+            check(license.isFile) { "Missing root LICENSE file" }
+            val text = license.readText()
+            check(text.trimStart().startsWith("GNU LESSER GENERAL PUBLIC LICENSE")) {
+                "LICENSE must contain the standard GNU LGPL v3 text"
+            }
+            check("Version 3, 29 June 2007" in text) {
+                "LICENSE must contain the standard LGPL v3 version header"
+            }
+        }
+    }
     val loaderTaskPaths = platformVersions.flatMap { (platform, versions) ->
         versions.map { version -> ":$platform:$version:build" }
     }
@@ -116,6 +153,7 @@ gradle.projectsLoaded {
     rootProject.tasks.named("build") {
         dependsOn(loaderTaskPaths)
         dependsOn(validateVersionProperties)
+        dependsOn(validateLicenseFile)
     }
     rootProject.tasks.register("collectJars", Copy::class.java) {
         group = "build"
@@ -138,6 +176,7 @@ gradle.projectsLoaded {
     rootProject.tasks.register("licenseCheck") {
         group = "verification"
         dependsOn(licenseTaskPaths)
+        dependsOn(validateLicenseFile)
     }
 
     val runClient = providers.gradleProperty("run.client").map { it.toBoolean() }.orElse(true)
@@ -145,7 +184,7 @@ gradle.projectsLoaded {
     val ideRunConfigurations = rootProject.layout.projectDirectory.dir(".idea/runConfigurations")
     val generateIdeGradleRunConfigurations = rootProject.tasks.register("generateIdeGradleRunConfigurations") {
         group = "ide"
-        description = "Generates IntelliJ Gradle run configurations for every enabled loader and Minecraft version."
+        description = "Generates IntelliJ Gradle run configurations for registered loaders and Minecraft versions."
         inputs.property("run.client", runClient)
         inputs.property("run.server", runServer)
         inputs.property("platformVersions", platformVersions.mapValues { it.value.joinToString(",") })

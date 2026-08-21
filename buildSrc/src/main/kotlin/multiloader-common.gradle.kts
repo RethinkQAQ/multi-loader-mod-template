@@ -76,9 +76,23 @@ val runJavaLauncher = javaToolchains.launcherFor {
 tasks.withType<JavaExec>().configureEach {
     javaLauncher.set(runJavaLauncher)
 }
+
+// Some loader plugins replace the executable of their Minecraft run tasks after
+// javaLauncher is configured. Restrict the late fallback to those run tasks so
+// ordinary JavaExec tasks keep Gradle's normal toolchain behavior.
 gradle.projectsEvaluated {
-    tasks.withType<JavaExec>().configureEach {
+    tasks.withType<JavaExec>().matching { it.name in setOf("runClient", "runServer") }.configureEach {
         setExecutable(runJavaLauncher.get().executablePath.asFile.absolutePath)
+    }
+}
+
+tasks.register("printRunJava") {
+    group = "ide"
+    description = "Prints the Java executable selected for Minecraft client/server run tasks."
+    doLast {
+        tasks.withType<JavaExec>().matching { it.name in setOf("runClient", "runServer") }.forEach {
+            println("${project.path}:${it.name} -> ${it.executable}")
+        }
     }
 }
 
@@ -88,14 +102,43 @@ repositories {
         name = "JitPack"
         content { includeGroupByRegex("com\\.github\\..+") }
     }
-    maven("https://maven.fabricmc.net/") { name = "FabricMC" }
-    maven("https://maven.neoforged.net/releases/") { name = "NeoForged" }
-    maven("https://maven.minecraftforge.net/") { name = "MinecraftForge" }
+    // Keep platform repositories isolated. Fabric Loom creates remapped
+    // coordinates such as remapped.net.fabricmc.*; an outage in an unrelated
+    // loader repository must not break Fabric dependency resolution.
+    if (loader == null || loader == "fabric") {
+        maven("https://maven.fabricmc.net/") {
+            name = "FabricMC"
+            content {
+                includeGroupByRegex("net\\.fabricmc(?:\\..*)?")
+                includeGroupByRegex("remapped\\.net\\.fabricmc(?:\\..*)?")
+            }
+        }
+    }
+    if (loader == "neoforge") {
+        maven("https://maven.neoforged.net/releases/") {
+            name = "NeoForged"
+            content {
+                includeGroupByRegex("net\\.neoforged(?:\\..*)?")
+                includeGroupByRegex("remapped\\.net\\.neoforged(?:\\..*)?")
+            }
+        }
+    }
+    if (loader == "forge") {
+        maven("https://maven.minecraftforge.net/") {
+            name = "MinecraftForge"
+            content {
+                includeGroupByRegex("net\\.minecraftforge(?:\\..*)?")
+                includeGroupByRegex("remapped\\.net\\.minecraftforge(?:\\..*)?")
+            }
+        }
+    }
     strictMaven("https://repo.spongepowered.org/repository/maven-public", "Sponge", "org.spongepowered")
     maven("https://maven.parchmentmc.org") { name = "ParchmentMC" }
-    maven("https://maven.terraformersmc.com/releases/") { name = "TerraformersMC" }
-    // Mod Menu's optional text-placeholder integration resolves from Nucleoid's Maven.
-    maven("https://maven.nucleoid.xyz") { name = "Nucleoid" }
+    if (loader == null || loader == "fabric") {
+        maven("https://maven.terraformersmc.com/releases/") { name = "TerraformersMC" }
+        // Mod Menu's optional text-placeholder integration resolves from Nucleoid's Maven.
+        maven("https://maven.nucleoid.xyz") { name = "Nucleoid" }
+    }
 }
 
 tasks.processResources {

@@ -1,34 +1,81 @@
 # Mod Template
 
-基于 [Stonecutter](https://stonecutter.kikugie.dev/) 的 Fabric、Forge、NeoForge 多版本 Mod 开发模板。主开发版本和默认 IDE 活动节点为 Minecraft `1.21.1`。
+An LGPL-3.0-only multi-loader, multi-version Minecraft mod template powered by [Stonecutter](https://stonecutter.kikugie.dev/).
 
-模板默认信息：
+This project is based on [multiloader-stonecutter](https://github.com/cosmiclabstudio/multiloader-stonecutter), with ideas and implementation references from [TotemDoll](https://github.com/RethinkQAQ/TotemDoll) and the official Stonecutter documentation. Thanks to their authors and contributors.
 
-- Mod ID：`mod_template`
-- 显示名称：`Mod Template`
-- Maven group：`com.rethinkqaq.modtemplate`
-- 作者：`RethinkQAQ`
-- 许可证：`LGPL-3.0-only`
+The default development node is Minecraft `1.21.1`. The template uses native Fabric Loom, ForgeGradle and NeoForge ModDevGradle; it does **not** use Architectury Loom.
 
-## 构建体系
+## Customize the template first
 
-- Fabric 使用原生 Fabric Loom。
-- Forge 使用原生 ForgeGradle 7 与 Forge JarJar。
-- NeoForge 使用原生 ModDevGradle。
-- 本项目不使用 Architectury Loom。
-- Mixin 与 MixinExtras 由 `buildSrc` 内置管理，不需要在版本属性中填写其版本或兼容范围。
-- `26.1+` 使用非混淆 Minecraft 路径；旧版本继续使用官方映射及可选 Parchment。
-- `>=1.21.11` 的 Stonecutter 生成阶段会把共享示例中的 `ResourceLocation` 替换成 `Identifier`。
+Before adding mod code, replace the template metadata in the root `gradle.properties`:
 
-## 支持节点
+```properties
+mod.name=My Mod
+mod.id=my_mod
+mod.group=com.example.mymod
+mod.author=YourName
+mod.description=My multi-loader Minecraft mod.
+mod.github=YourName/my-mod
+```
 
-维护节点为 `1.14.4`、`1.15.2`、`1.16.5`、`1.17.1`、`1.18.2`、`1.19.2`、`1.19.4`、`1.20.1`、`1.20.4`、`1.20.6`、`1.21.1`、`1.21.4`、`1.21.8`、`1.21.11`、`26.1`、`26.2`。
+Keep `mod.id` lowercase and use only the characters accepted by Minecraft resource
+locations. The same ID must be used by any loader-specific metadata you add under
+`fabric/`, `forge/` or `neoforge/`. Update the package name in `common/src`, loader
+source sets and resource paths if you change `mod.group` or the Java package.
 
-每个 `versions/<版本>/gradle.properties` 中的 `enable_platforms` 是该节点唯一的平台声明：
+## Default metadata
+
+```text
+Mod ID:       mod_template
+Display name: Mod Template
+Maven group:  com.rethinkqaq.modtemplate
+Author:       RethinkQAQ
+License:      LGPL-3.0-only
+```
+
+## Version and platform registration
+
+`stonecutter_enabled_versions` in the root `gradle.properties` is the single source of truth for the versions registered in the current checkout. It controls Stonecutter branches, Gradle projects, CI builds, artifact collection and generated IDE run configurations.
+
+For a focused development checkout, list only the versions you need:
+
+```properties
+stonecutter_enabled_versions=1.21.1,1.21.11
+```
+
+`stonecutter_vcs_version` selects the main development/VCS node. It must be one of
+the registered versions, and defaults to the first registered version when omitted:
+
+```properties
+stonecutter_vcs_version=1.21.1
+stonecutter_enabled_versions=1.20.1,1.21.1,1.21.11
+```
+
+Changing this property changes which version Stonecutter treats as the active
+development node; it does not add or remove versions. After changing either
+Stonecutter property, run `./gradlew stonecutterIdea` and refresh/re-import the
+Gradle project in the IDE.
+
+### Add or remove a Minecraft version
+
+1. Copy an existing compatible directory, for example `versions/1.21.1`, to
+   `versions/1.21.4`.
+2. Edit `versions/1.21.4/gradle.properties`: set `minecraft_version`,
+   `publish_version`, mappings, loader versions, compatibility ranges and the
+   single `enable_platforms` list for that node.
+3. Add `1.21.4` to `stonecutter_enabled_versions`. If it should be the main
+   development node, also set `stonecutter_vcs_version=1.21.4`.
+4. Run `./gradlew validateVersionProperties stonecutterIdea` and refresh Gradle.
+
+To remove a version from the current checkout, remove it from
+`stonecutter_enabled_versions`. The directory under `versions/` is intentionally
+kept as a reference and is not built or exposed in the IDE until registered again.
+
+Each registered version must have `versions/<version>/gradle.properties`. Versions not listed there may remain as reference files, but they are not registered, built or exposed in the IDE. `enable_platforms` is the only platform declaration for a version:
 
 ```properties
 enable_platforms=fabric,forge,neoforge
-java.version=21
 minecraft_version=1.21.1
 publish_version=1.21,1.21.1
 minecraft_version_range_fabric=>=1.21 <=1.21.1
@@ -36,39 +83,43 @@ minecraft_version_range_forge=[1.21,1.21.1]
 minecraft_version_range_neoforge=[1.21,1.21.1]
 ```
 
-设置、构建、产物收集和发布工作流都读取此属性。新增节点时还应填写该 Minecraft 版本实际使用的 loader、Fabric API、Parchment、Mod Menu 等依赖；不要添加 MixinExtras 属性。不存在真实上游支持的平台不得写入 `enable_platforms`。
+Add the version-specific loader, mapping, Fabric API, Forge/NeoForge, Parchment and Mod Menu properties there. Do not add MixinExtras properties: Mixin and MixinExtras are managed internally by the shared build logic.
 
-## 开发命令
+The project automatically selects the Java toolchain required by each Minecraft version while Gradle itself may run on a newer JDK. Minecraft `26.1+` uses the unobfuscated build path; older nodes use their normal mappings and optional Parchment configuration.
+
+## Development
 
 ```shell
-./gradlew build
 ./gradlew validateVersionProperties
-./gradlew licenseFormat
+./gradlew build
 ./gradlew licenseCheck
+./gradlew licenseFormat
 ./gradlew :fabric:1.21.1:build
 ./gradlew :forge:1.21.1:build
 ./gradlew :neoforge:1.21.1:build
 ```
 
-用 Stonecutter 切换活动版本：
+Run `stonecutterIdea` after changing the Stonecutter properties to refresh the registered projects and IDE Gradle run configurations. Only registered versions and their enabled loaders receive client/server configurations. Set these properties to disable one side:
 
-```shell
-./gradlew "Set active project to 1.21.1"
+```properties
+run.client=true
+run.server=true
 ```
 
-模板会发布公共代码及各 loader 的 Maven 产物，JitPack 使用 `build` 与 `publishToMavenLocal`。JitPack 仓库已在共享构建脚本中声明，可以直接依赖 `com.github.*` 坐标。
+Use `printRunJava` in a version project to inspect the Java executable selected for its Minecraft run tasks.
 
-## CI 与发布
+Shared code can use Stonecutter preprocessing for breaking API changes. In the provided compatibility example, versions `1.21.11+` use `Identifier`, while older versions use the appropriate `ResourceLocation` mapping for the selected loader.
 
-每次 push 和 pull request 都会校验版本元数据、许可证并编译所有由 `enable_platforms` 启用的组合。普通构建版本附加 `build.<GitHub run number>`，所有可发布 jar 会汇总到名为 `mod-jars` 的 artifact。
+## CI and releases
 
-发布 GitHub Release 时，Release tag（可带 `v` 前缀）作为正式 Mod 版本重新构建。产物会上传到该 GitHub Release，并按版本节点分别上传 Modrinth 与 CurseForge。GitHub pre-release 映射为 `beta`，普通 Release 映射为 `release`。
+Pushes and pull requests validate version metadata, check license headers and build every registered loader/version combination. Non-release builds append `build.<GitHub run number>` to the version, and publishable jars are uploaded as the `mod-jars` artifact.
 
-发布前配置仓库：
+Publishing a GitHub Release rebuilds the registered targets using the release tag and uploads the jars to that GitHub Release. Modrinth and CurseForge publishing is currently disabled in the workflow; it can be enabled later after configuring the required project IDs and tokens.
 
-- Secrets：`MODRINTH_TOKEN`、`CURSEFORGE_TOKEN`
-- Variables：`MODRINTH_PROJECT_ID`、`CURSEFORGE_PROJECT_ID`
+## JitPack
 
-## 许可证
+JitPack uses Gradle `build` and `publishToMavenLocal`. The shared build logic declares the JitPack repository for `com.github.*` dependencies and publishes the common and loader Maven artifacts.
 
-项目采用 `LGPL-3.0-only`。`LICENSE` 保存 FSF 的 LGPL v3 原文，`HEADER.txt` 用于源文件头；许可证插件配置内嵌于共享 Gradle 约定脚本。提交前执行 `licenseFormat` 和 `licenseCheck`。
+## License
+
+The root [`LICENSE`](LICENSE) file contains the standard GNU Lesser General Public License, version 3, text from the Free Software Foundation. `HEADER.txt` is used to add the LGPL notice to Java, Kotlin, Groovy and Gradle source files. Run `licenseFormat` before committing and `licenseCheck` in CI.
