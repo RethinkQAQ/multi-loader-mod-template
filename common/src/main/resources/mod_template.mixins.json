@@ -4,8 +4,12 @@
   "compatibilityLevel": "${mixinCompatibilityLevel}",
   "package": "com.rethinkqaq.modtemplate.mixin",
   "refmap": "${modId}.refmap.json",
-  "mixins": [],
+  "mixins": [
+    "MinecraftMixin"
+  ],
   "client": [],
   "server": [],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

@@ -1,12 +1,36 @@
 import org.gradle.api.Project
+import org.gradle.api.tasks.SourceSet
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.kotlin.dsl.named
-import org.gradle.kotlin.dsl.register
 
 private const val MIXIN_VERSION = "0.8.5"
 private const val MIXIN_EXTRAS_VERSION = "0.5.4"
 
 enum class MixinTarget { COMMON, FABRIC, FORGE, NEOFORGE }
+
+class MixinExtension {
+    internal val configs = mutableListOf<String>()
+    internal val refmaps = mutableListOf<Pair<String, String>>()
+
+    fun config(name: String) { configs += name }
+    fun add(sourceSet: SourceSet, refmap: String) {
+        require(refmap.endsWith(".json")) { "Mixin refmap must be a JSON file: $refmap" }
+        require(refmaps.none { it.first == sourceSet.name && it.second == refmap }) {
+            "Mixin refmap '$refmap' is already registered for ${sourceSet.name}"
+        }
+        refmaps += sourceSet.name to refmap
+    }
+}
+
+fun Project.mixin(configure: MixinExtension.() -> Unit) {
+    val extension = MixinExtension().apply(configure)
+    extensions.add("mixin", extension)
+    tasks.matching { it.name == "jar" }.configureEach {
+        if (extension.configs.isNotEmpty()) {
+            (this as org.gradle.api.tasks.bundling.Jar).manifest.attributes["MixinConfigs"] = extension.configs.joinToString(",")
+        }
+    }
+}
 
 fun Project.configureMixinSupport(target: MixinTarget) {
     if (target == MixinTarget.COMMON) {
@@ -27,8 +51,14 @@ fun Project.configureMixinSupport(target: MixinTarget) {
             dependencies.add("include", dependency)
         }
         MixinTarget.FORGE -> {
-            dependencies.add("implementation", "io.github.llamalad7:mixinextras-forge:$MIXIN_EXTRAS_VERSION")
-            dependencies.add("jarJar", "io.github.llamalad7:mixinextras-forge:$MIXIN_EXTRAS_VERSION")
+            dependencies.add("compileOnly", "org.spongepowered:mixin:$MIXIN_VERSION")
+            val minecraftMinor = commonMod.mc.split('.').getOrNull(1)?.toIntOrNull() ?: 0
+            if (minecraftMinor >= 17) {
+                dependencies.add("implementation", "io.github.llamalad7:mixinextras-forge:$MIXIN_EXTRAS_VERSION")
+            }
+            if (configurations.findByName("jarJar") != null) {
+                dependencies.add("jarJar", "io.github.llamalad7:mixinextras-forge:$MIXIN_EXTRAS_VERSION")
+            }
         }
         else -> Unit
     }

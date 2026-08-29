@@ -44,14 +44,6 @@ check(supportedVersions.isNotEmpty()) { "stonecutter_enabled_versions must conta
 check(supportedVersions.size == supportedVersions.toSet().size) {
     "stonecutter_enabled_versions contains duplicate versions"
 }
-val configuredVcsVersion = providers.gradleProperty("stonecutter_vcs_version")
-    .orNull
-    ?.trim()
-    ?.takeIf(String::isNotEmpty)
-val activeVcsVersion = configuredVcsVersion ?: supportedVersions.first()
-check(activeVcsVersion in supportedVersions) {
-    "stonecutter_vcs_version=$activeVcsVersion must also be listed in stonecutter_enabled_versions"
-}
 check(supportedVersions.all { version ->
     val core = version.substringBefore('-')
     val parts = core.split('.')
@@ -81,13 +73,19 @@ val platformVersions = allowedPlatforms.associateWith { platform ->
     supportedVersions.filter { platform in enabledPlatforms(it) }
 }
 
+
+val vcsBaselineVersion = "1.21.1"
+check(vcsBaselineVersion in supportedVersions) {
+    "The VCS baseline $vcsBaselineVersion must be listed in stonecutter_enabled_versions"
+}
+
 stonecutter {
     kotlinController = true
     centralScript = "build.gradle.kts"
 
     create(rootProject) {
         versions(*supportedVersions.toTypedArray())
-        vcsVersion = activeVcsVersion
+        vcsVersion = vcsBaselineVersion
         branch("common") { versions(*supportedVersions.toTypedArray()) }
         platformVersions.forEach { (platform, versions) ->
             if (versions.isNotEmpty()) {

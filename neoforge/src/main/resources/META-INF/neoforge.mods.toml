@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[${neoForgeMinVersion},)"
+loaderVersion="[${neoForgeLoaderMinVersion},)"
 license="${modLicense}"
 issueTrackerURL="https://github.com/${modGitHub}/issues"
 

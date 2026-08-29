@@ -21,7 +21,9 @@ val commonResources = configurations.resolvable("commonResources") {
 
 dependencies {
     compileOnly(project(commonPath))
-    runtimeOnly(project(commonPath))
+    if (loader != "forge") {
+        runtimeOnly(project(commonPath))
+    }
     val commonJavaProject = project.dependencies.project(commonPath)
     val commonResourcesProject = project.dependencies.project(commonPath)
     add(commonJavaDependencies.name, commonJavaProject)

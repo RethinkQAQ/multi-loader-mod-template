@@ -119,6 +119,17 @@ repositories {
 }
 
 tasks.processResources {
+    val resourcePackFormat = commonMod.propOrNull("resource_pack_format") ?: "15"
+    val usesMinorResourcePackFormat = commonMod.mc.let { version ->
+        val parts = version.split('.').mapNotNull(String::toIntOrNull)
+        parts.getOrElse(0) { 0 } >= 26 ||
+            (parts.getOrElse(0) { 0 } == 1 && parts.getOrElse(1) { 0 } == 21 && parts.getOrElse(2) { 0 } >= 11)
+    }
+    val resourcePackMetadata = if (usesMinorResourcePackFormat) {
+        "\"min_format\": [$resourcePackFormat, 0],\n    \"max_format\": [$resourcePackFormat, 0]"
+    } else {
+        "\"pack_format\": $resourcePackFormat"
+    }
     val values = mapOf(
         "modId" to commonMod.id,
         "modName" to commonMod.name,
@@ -129,6 +140,7 @@ tasks.processResources {
         "modLicense" to commonMod.license,
         "modGitHub" to commonMod.github,
         "minecraftVersion" to commonMod.mc,
+        "resourcePackMetadata" to resourcePackMetadata,
         "javaVersion" to configuredJavaVersion.toString(),
         "mixinCompatibilityLevel" to mixinCompatibilityLevel,
         "minecraftVersionRangeFabric" to (commonMod.propOrNull("minecraft_version_range_fabric") ?: ""),
@@ -136,11 +148,13 @@ tasks.processResources {
         "minecraftVersionRangeNeoForge" to (commonMod.propOrNull("minecraft_version_range_neoforge") ?: ""),
         "fabricLoaderMinVersion" to (commonMod.depOrNull("fabric-loader-min") ?: ""),
         "forgeMinVersion" to (commonMod.depOrNull("forge-min") ?: ""),
-        "neoForgeMinVersion" to (commonMod.depOrNull("neoforge-min") ?: "")
+        "neoForgeMinVersion" to (commonMod.depOrNull("neoforge-min") ?: ""),
+        "neoForgeLoaderMinVersion" to (commonMod.depOrNull("neoforge-loader-min") ?: "1")
     )
     val jsonValues = values.mapValues { (_, value) -> value.replace("\n", "\\n") }
     filesMatching(listOf("META-INF/mods.toml", "META-INF/neoforge.mods.toml")) { expand(values) }
-    filesMatching(listOf("pack.mcmeta", "fabric.mod.json", "*.mixins.json")) { expand(jsonValues) }
+    filesMatching(listOf("fabric.mod.json", "*.mixins.json")) { expand(jsonValues) }
+    filesMatching("pack.mcmeta") { expand(values) }
     inputs.properties(values)
 }
 tasks.named("processResources") { dependsOn(stonecutterGenerateTask) }

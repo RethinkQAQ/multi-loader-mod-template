@@ -44,18 +44,10 @@ For a focused development checkout, list only the versions you need:
 stonecutter_enabled_versions=1.21.1,1.21.11
 ```
 
-`stonecutter_vcs_version` selects the main development/VCS node. It must be one of
-the registered versions, and defaults to the first registered version when omitted:
-
-```properties
-stonecutter_vcs_version=1.21.1
-stonecutter_enabled_versions=1.20.1,1.21.1,1.21.11
-```
-
-Changing this property changes which version Stonecutter treats as the active
-development node; it does not add or remove versions. After changing either
-Stonecutter property, run `./gradlew stonecutterIdea` and refresh/re-import the
-Gradle project in the IDE.
+The active development/VCS node is selected by Stonecutter's normal branch/VCS
+workflow, as in the upstream template; it is not pinned in `gradle.properties`.
+After switching branches or changing the registered version list, run
+`./gradlew stonecutterIdea` and refresh/re-import the Gradle project in the IDE.
 
 ### Add or remove a Minecraft version
 
@@ -64,8 +56,7 @@ Gradle project in the IDE.
 2. Edit `versions/1.21.4/gradle.properties`: set `minecraft_version`,
    `publish_version`, mappings, loader versions, compatibility ranges and the
    single `enable_platforms` list for that node.
-3. Add `1.21.4` to `stonecutter_enabled_versions`. If it should be the main
-   development node, also set `stonecutter_vcs_version=1.21.4`.
+3. Add `1.21.4` to `stonecutter_enabled_versions`.
 4. Run `./gradlew validateVersionProperties stonecutterIdea` and refresh Gradle.
 
 To remove a version from the current checkout, remove it from
@@ -129,6 +120,42 @@ run.server=true
 Use `printRunJava` in a version project to inspect the Java executable selected for its Minecraft run tasks.
 
 Shared code can use Stonecutter preprocessing for breaking API changes. In the provided compatibility example, versions `1.21.11+` use `Identifier`, while older versions use the appropriate `ResourceLocation` mapping for the selected loader.
+
+### Forge customization
+
+Forge keeps the native ForgeGradle entry points. The
+`multiloader-forge-conventions` plugin supplies version-aware defaults for
+ForgeGradle, common sources, Mixin launch arguments, JarJar and legacy
+remapping; project-specific changes belong in `forge/build.gradle.kts`:
+
+```kotlin
+minecraft {
+    runs {
+        named("client") {
+            workingDirectory(project.file("run-client"))
+            jvmArgs("-Dexample.mode=client")
+            systemProperty("forge.logging.console.level", "debug")
+        }
+        create("data") {
+            workingDirectory(project.file("run-data"))
+            args("--mod", modId, "--all", "--output", file("src/generated/resources"))
+        }
+    }
+}
+
+dependencies {
+    implementation(fg.deobf("group:required-mod:${requiredModVersion}"))
+    compileOnly(fg.deobf("group:optional-api:${optionalApiVersion}"))
+    runtimeOnly(fg.deobf("group:test-mod:${testModVersion}"))
+}
+```
+
+Gradle dependencies provide classes to the compiler and development runtime;
+declare the corresponding runtime relationship in
+`forge/src/main/resources/META-INF/mods.toml`. Use `jarJar(...)` only for a
+library intentionally embedded in the final artifact. Forge-specific Mixins,
+Access Transformers and version-specific resources remain ordinary files under
+`forge/src/main/resources` or `forge/versions/<version>/src/main/resources`.
 
 ## CI and releases
 
