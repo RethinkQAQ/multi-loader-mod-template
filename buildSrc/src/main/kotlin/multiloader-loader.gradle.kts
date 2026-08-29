@@ -7,7 +7,7 @@ plugins {
 }
 
 val commonPath = ":common:${commonMod.mc}"
-val commonSourceKind = Attribute.of("com.rethinkqaq.modtemplate.source-kind", String::class.java)
+val commonSourceKind = Attribute.of("com.example.multiloader.source-kind", String::class.java)
 val commonJavaDependencies = configurations.dependencyScope("commonJavaDependencies")
 val commonResourcesDependencies = configurations.dependencyScope("commonResourcesDependencies")
 val commonJava = configurations.resolvable("commonJava") {
@@ -21,6 +21,7 @@ val commonResources = configurations.resolvable("commonResources") {
 
 dependencies {
     compileOnly(project(commonPath))
+    runtimeOnly(project(commonPath))
     val commonJavaProject = project.dependencies.project(commonPath)
     val commonResourcesProject = project.dependencies.project(commonPath)
     add(commonJavaDependencies.name, commonJavaProject)

@@ -87,6 +87,26 @@ Add the version-specific loader, mapping, Fabric API, Forge/NeoForge, Parchment 
 
 The project automatically selects the Java toolchain required by each Minecraft version while Gradle itself may run on a newer JDK. Minecraft `26.1+` uses the unobfuscated build path; older nodes use their normal mappings and optional Parchment configuration.
 
+## Add an independent JVM module
+
+License configuration is provided by the reusable `license-conventions` plugin
+in `buildSrc`. A module that does not use Minecraft or Stonecutter can opt in
+without copying the license setup:
+
+```kotlin
+plugins {
+    `java-library`
+    id("license-conventions")
+}
+```
+
+Then add the module to `settings.gradle.kts`, and add its `:module:licenseCheck`
+path to the root license task list if it should be covered by the aggregate
+`licenseCheck` task. Add its `build` task to the root build only when the module
+is part of the published mod workflow. The convention uses the root
+`HEADER.txt`, `mod.name` and `mod.author` properties and provides
+`licenseFormat` and `licenseCheck` consistently for every module.
+
 ## Development
 
 ```shell

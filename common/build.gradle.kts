@@ -48,7 +48,7 @@ if (!commonMod.unobfuscated) {
     }
 }
 
-val commonSourceKind = Attribute.of("com.rethinkqaq.modtemplate.source-kind", String::class.java)
+val commonSourceKind = Attribute.of("com.example.multiloader.source-kind", String::class.java)
 val commonJava = configurations.consumable("commonJava") {
     attributes.attribute(commonSourceKind, "java")
 }
