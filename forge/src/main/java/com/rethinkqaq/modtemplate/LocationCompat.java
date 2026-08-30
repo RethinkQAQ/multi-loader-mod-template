@@ -40,7 +40,7 @@ public final class LocationCompat {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path);
         //?} else {
         /*return new ResourceLocation(Constants.MOD_ID, path);
-        *///? }
+        *///?}
     }
 
     private LocationCompat() {
