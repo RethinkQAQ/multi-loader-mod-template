@@ -1,5 +1,3 @@
-import org.gradle.api.artifacts.ModuleDependency
-
 plugins {
     id("multiloader-loader")
     id("fabric-loom-compat")
@@ -24,29 +22,18 @@ dependencies {
     }
 }
 
-// Older Fabric API modules publish Fabric Loader transitively. Keep the
-// explicitly selected loader, while preventing every other mod dependency
-// from contributing a second copy of FabricLoader classes.
-configurations.configureEach {
-    withDependencies {
-        filterIsInstance<ModuleDependency>()
-            .filterNot { it.group == "net.fabricmc" && it.name == "fabric-loader" }
-            .forEach { it.exclude(group = "net.fabricmc", module = "fabric-loader") }
-    }
-}
-
 configureMixinSupport(MixinTarget.FABRIC)
 
-if (!commonMod.unobfuscated) {
-    loom {
+loom {
+    val accessWidener = rootProject.file("common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener")
+    check(accessWidener.isFile) { "Missing Access Widener: ${accessWidener.path}" }
+    accessWidenerPath.set(accessWidener)
+    if (!commonMod.unobfuscated) {
         mixin {
             useLegacyMixinAp.set(true)
             defaultRefmapName.set("${commonMod.id}.refmap.json")
         }
     }
-}
-
-loom {
     runs {
         if (providers.gradleProperty("run.client").map { it.toBoolean() }.orElse(true).get()) {
             named("client") {
@@ -67,5 +54,11 @@ loom {
                 runDir("runs/server")
             }
         }
+    }
+}
+
+tasks.processResources {
+    from(rootProject.file("common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener")) {
+        rename { "${commonMod.id}.accesswidener" }
     }
 }

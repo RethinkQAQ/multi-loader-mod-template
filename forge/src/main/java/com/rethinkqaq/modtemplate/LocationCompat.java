@@ -34,13 +34,13 @@ public final class LocationCompat {
     *///?} else {
     public static ResourceLocation create(String path) {
     //?}
-        //? if <1.21 {
-        /*return new ResourceLocation(Constants.MOD_ID, path);
-        *///?} elif >=1.21.11 {
+        //? if >=1.21.11 {
         /*return Identifier.fromNamespaceAndPath(Constants.MOD_ID, path);
-        *///?} else {
+        *///?} elif >= 1.21.1 {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path);
-        //?}
+        //?} else {
+        /*return new ResourceLocation(Constants.MOD_ID, path);
+        *///? }
     }
 
     private LocationCompat() {

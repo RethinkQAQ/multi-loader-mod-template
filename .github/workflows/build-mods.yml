@@ -86,25 +86,28 @@ jobs:
               mc = config['minecraft_version']
               enabled = [v.strip() for v in config['enable_platforms'].split(',') if v.strip()]
               for loader in enabled:
-                  jars = []
-                  for jar in sorted((Path(loader) / 'versions' / mc / 'build' / 'libs').glob('*.jar')):
-                      if any(token in jar.name for token in ('-sources.jar', '-javadoc.jar', '-dev.jar', '-slim.jar')):
-                          continue
-                      jars.append(jar)
+                  all_jars = sorted((Path(loader) / 'versions' / mc / 'build' / 'libs').glob('*.jar'))
+                  candidates = [jar for jar in all_jars
+                                if not any(token in jar.name for token in ('-sources.jar', '-javadoc.jar', '-dev.jar'))]
+                  # Prefer the unclassified production jar. Forge's legacy
+                  # remapper may emit only `-slim-all.jar`; accept it as the
+                  # fallback and normalize its published filename below.
+                  jars = [jar for jar in candidates if '-slim' not in jar.stem]
+                  if not jars:
+                      jars = [jar for jar in candidates if jar.name.endswith('-slim-all.jar')]
+                  if not jars:
+                      jars = [jar for jar in candidates if jar.name.endswith('-slim.jar')]
                   if not jars:
                       raise SystemExit(f'No publishable jar for {loader} {mc}')
                   group = f'{loader}-{mc}'
                   target = staging / group
                   target.mkdir(parents=True, exist_ok=True)
                   for jar in jars:
-                      # ForgeGradle's legacy remapping chain names its final
-                      # production jar `-slim-all.jar`.  `slim-all` is an
-                      # internal classifier, not a user-facing variant; keep
-                      # that final remapped content but publish the canonical
-                      # mod filename without the classifier.
                       published_name = jar.name
                       if published_name.endswith('-slim-all.jar'):
                           published_name = published_name[:-len('-slim-all.jar')] + '.jar'
+                      elif published_name.endswith('-slim.jar'):
+                          published_name = published_name[:-len('-slim.jar')] + '.jar'
                       shutil.copy2(jar, target / published_name)
                       flattened = combined / published_name
                       if flattened.exists():

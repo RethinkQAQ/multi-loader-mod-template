@@ -20,10 +20,10 @@ val commonResources = configurations.resolvable("commonResources") {
 }
 
 dependencies {
+    // Keep an IDE/compile-only project edge to the matching Stonecutter common
+    // project. Common sources are still consumed through commonJava below, so
+    // this dependency must not be added to the runtime classpath.
     compileOnly(project(commonPath))
-    if (loader != "forge") {
-        runtimeOnly(project(commonPath))
-    }
     val commonJavaProject = project.dependencies.project(commonPath)
     val commonResourcesProject = project.dependencies.project(commonPath)
     add(commonJavaDependencies.name, commonJavaProject)
@@ -39,5 +39,9 @@ tasks.compileJava {
     setSource(files(generatedPlatformJava, commonJava))
 }
 tasks.processResources {
-    from(commonResources)
+    from(commonResources) {
+        // Access wideners are consumed by each loader's own integration;
+        // never copy every version's AW into platform artifacts.
+        exclude("accesswideners/**")
+    }
 }

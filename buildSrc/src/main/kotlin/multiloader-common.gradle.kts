@@ -10,19 +10,17 @@ plugins {
 }
 
 val stonecutterGenerateTask = ":common:${commonMod.prop("minecraft_version")}:stonecutterGenerate"
-val licenseFormat = tasks.named("licenseFormat") {
+tasks.named("licenseFormat") {
     dependsOn(stonecutterGenerateTask)
 }
 
-val configuredJavaVersion = commonMod.mc.let { version ->
-    val parts = version.split('.').mapNotNull(String::toIntOrNull)
-    val major = parts.getOrElse(0) { 0 }
+val configuredJavaVersion = minecraftVersionParts(commonMod.mc).let { parts ->
+    val major = parts[0]
     val minor = parts.getOrElse(1) { 0 }
     val patch = parts.getOrElse(2) { 0 }
-
     when {
         major >= 26 -> 25
-        major == 1 && (minor > 20 || (minor == 20 && patch >= 5)) -> 21
+        major == 1 && (minor > 20 || minor == 20 && patch >= 5) -> 21
         major == 1 && minor >= 18 -> 17
         major == 1 && minor >= 17 -> 16
         else -> 8
@@ -60,16 +58,6 @@ tasks.withType<JavaExec>().configureEach {
 gradle.projectsEvaluated {
     tasks.withType<JavaExec>().matching { it.name in setOf("runClient", "runServer") }.configureEach {
         setExecutable(runJavaLauncher.get().executablePath.asFile.absolutePath)
-    }
-}
-
-tasks.register("printRunJava") {
-    group = "ide"
-    description = "Prints the Java executable selected for Minecraft client/server run tasks."
-    doLast {
-        tasks.withType<JavaExec>().matching { it.name in setOf("runClient", "runServer") }.forEach {
-            println("${project.path}:${it.name} -> ${it.executable}")
-        }
     }
 }
 
@@ -120,11 +108,8 @@ repositories {
 
 tasks.processResources {
     val resourcePackFormat = commonMod.propOrNull("resource_pack_format") ?: "15"
-    val usesMinorResourcePackFormat = commonMod.mc.let { version ->
-        val parts = version.split('.').mapNotNull(String::toIntOrNull)
-        parts.getOrElse(0) { 0 } >= 26 ||
-            (parts.getOrElse(0) { 0 } == 1 && parts.getOrElse(1) { 0 } == 21 && parts.getOrElse(2) { 0 } >= 11)
-    }
+    val usesMinorResourcePackFormat = minecraftVersionAtLeast(commonMod.mc, 26, 0) ||
+        minecraftVersionAtLeast(commonMod.mc, 1, 21, 11)
     val resourcePackMetadata = if (usesMinorResourcePackFormat) {
         "\"min_format\": [$resourcePackFormat, 0],\n    \"max_format\": [$resourcePackFormat, 0]"
     } else {

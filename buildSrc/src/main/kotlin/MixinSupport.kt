@@ -1,5 +1,6 @@
 import org.gradle.api.Project
 import org.gradle.api.tasks.SourceSet
+import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.kotlin.dsl.named
 
@@ -25,6 +26,18 @@ class MixinExtension {
 fun Project.mixin(configure: MixinExtension.() -> Unit) {
     val extension = MixinExtension().apply(configure)
     extensions.add("mixin", extension)
+    extension.refmaps.forEach { (sourceSetName, refmap) ->
+        val output = layout.buildDirectory.file("generated/resources/mixin/$refmap")
+        val compileTaskName = if (sourceSetName == "main") "compileJava" else "compile${sourceSetName.replaceFirstChar(Char::uppercaseChar)}Java"
+        tasks.withType(JavaCompile::class.java).configureEach {
+            if (name == compileTaskName) {
+                options.compilerArgs.add("-AoutRefMapFile=${output.get().asFile.absolutePath}")
+            }
+        }
+        tasks.named<ProcessResources>("processResources") {
+            from(output.map { it.asFile.parentFile })
+        }
+    }
     tasks.matching { it.name == "jar" }.configureEach {
         if (extension.configs.isNotEmpty()) {
             (this as org.gradle.api.tasks.bundling.Jar).manifest.attributes["MixinConfigs"] = extension.configs.joinToString(",")
@@ -84,10 +97,5 @@ private fun Project.configureEmptyRefmap() {
     tasks.named<ProcessResources>("processResources") {
         dependsOn(generateMixinRefmap)
         from(generatedRefmap.map { it.asFile.parentFile })
-    }
-    // Keep license processing deterministic when the generated refmap is part
-    // of the resources input (the same ordering used by TotemDoll).
-    tasks.matching { it.name == "licenseFormatMain" }.configureEach {
-        dependsOn(generateMixinRefmap)
     }
 }

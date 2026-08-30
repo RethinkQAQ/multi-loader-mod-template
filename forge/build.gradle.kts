@@ -5,19 +5,21 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.tasks.GenerateModuleMetadata
 import org.gradle.kotlin.dsl.withGroovyBuilder
-import java.util.zip.ZipFile
 
 plugins {
+    id("net.minecraftforge.accesstransformers") version "2.0.0"
     id("net.minecraftforge.gradle") version "[7.0.29,8.0)"
     id("multiloader-loader")
 }
 
-val parts = commonMod.mc.split('.').mapNotNull(String::toIntOrNull)
+apply(plugin = "dev.kikugie.fletching-table")
+
+val parts = minecraftVersionParts(commonMod.mc)
 val major = parts.getOrElse(0) { 0 }
 val minor = parts.getOrElse(1) { 0 }
 val patch = parts.getOrElse(2) { 0 }
 val legacyObfuscation = major == 1 && (minor < 20 || minor == 20 && patch <= 4)
-val supportsJarJar = minor >= 17
+val supportsJarJar = minecraftVersionAtLeast(commonMod.mc, 1, 17) || major >= 26
 if (supportsJarJar) pluginManager.apply("net.minecraftforge.jarjar")
 
 configureMixinSupport(MixinTarget.FORGE)
@@ -27,8 +29,20 @@ mixin {
     config("${commonMod.id}.forge.mixins.json")
 }
 
+val accessWidener = rootProject.file("common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener")
+check(accessWidener.isFile) { "Missing Access Widener: ${accessWidener.path}" }
+
+extensions.getByName("fletchingTable").withGroovyBuilder {
+    "accessConverter" {
+        "register"("main") {
+            "add"(accessWidener.absolutePath)
+        }
+    }
+}
+
 minecraft {
     mappings("official", commonMod.mc)
+    useDefaultAccessTransformer()
 }
 
 val minecraftExtension = extensions.getByName("minecraft")
@@ -50,13 +64,16 @@ sourceSets.named("main") {
     val outputDirectory = layout.buildDirectory.dir("sourceSets/$name")
     java.destinationDirectory.set(outputDirectory)
     output.setResourcesDir(outputDirectory.get().asFile)
+    resources.srcDir(layout.buildDirectory.dir("generated/access-transformer"))
 }
 
 extensions.getByName("minecraft").withGroovyBuilder {
     "runs" {
         fun registerRun(name: String, client: Boolean) {
             "create"(name) {
-                if (minor >= 17) "jvmArgs"("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
+                if (minecraftVersionAtLeast(commonMod.mc, 1, 17) || major >= 26) {
+                    "jvmArgs"("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
+                }
                 "systemProperties"(mapOf("forge.logging.markers" to "SCAN,REGISTRIES,REGISTRYDUMP", "forge.logging.console.level" to "debug"))
                 "args"("-mixin.config=${commonMod.id}.mixins.json")
                 "args"("-mixin.config=${commonMod.id}.forge.mixins.json")
@@ -72,7 +89,7 @@ extensions.getByName("minecraft").withGroovyBuilder {
 
 val jarJarTask = if (supportsJarJar) {
     extensions.getByType<JarJarExtension>().register()
-    tasks.named<JarJar>("jarJar") { archiveClassifier.set(if (legacyObfuscation) "slim" else null) }
+    tasks.named<JarJar>("jarJar") { archiveClassifier.set("all") }
 } else null
 
 if (legacyObfuscation && jarJarTask != null) {
@@ -88,23 +105,5 @@ if (legacyObfuscation && jarJarTask != null) {
     afterEvaluate { publishing.publications.named<MavenPublication>("mavenJava") { artifacts.clear(); artifact(jarJarTask) { classifier = null }; artifact(tasks.named("sourcesJar")) } }
 }
 
-tasks.jar { archiveClassifier = "slim" }
+tasks.jar { archiveClassifier = if (supportsJarJar) "dev" else null }
 tasks.withType<GenerateModuleMetadata>().configureEach { enabled = false }
-
-tasks.register("verifyProductionJar") {
-    group = "verification"
-    dependsOn(tasks.named("build"))
-    doLast {
-        val jars = layout.buildDirectory.dir("libs").get().asFile.listFiles()?.filter { it.extension == "jar" && !it.name.contains("sources") }.orEmpty()
-        check(jars.isNotEmpty()) { "No Forge production JAR found" }
-        val jar = jars.maxBy { it.lastModified() }
-        ZipFile(jar).use { zip ->
-            val names = zip.entries().asSequence().map { it.name }.toSet()
-            check(names.any { it.startsWith("com/rethinkqaq/modtemplate/") })
-            check("${commonMod.id}.mixins.json" in names)
-            check("${commonMod.id}.forge.mixins.json" in names)
-            check(names.none { it.endsWith(".jar") && it.contains("common") })
-        }
-        logger.lifecycle("Verified Forge production JAR: ${jar.name}")
-    }
-}

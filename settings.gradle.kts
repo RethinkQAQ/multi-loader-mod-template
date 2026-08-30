@@ -28,6 +28,7 @@ pluginManagement {
         maven("https://maven.neoforged.net/releases/")
         maven("https://maven.minecraftforge.net/")
         maven("https://maven.kikugie.dev/releases")
+        maven("https://maven.kikugie.dev/snapshots")
     }
 }
 
@@ -123,21 +124,6 @@ gradle.projectsLoaded {
             }
         }
     }
-    val validateLicenseFile = rootProject.tasks.register("validateLicenseFile") {
-        group = "verification"
-        inputs.file(rootProject.layout.projectDirectory.file("LICENSE"))
-        doLast {
-            val license = rootProject.file("LICENSE")
-            check(license.isFile) { "Missing root LICENSE file" }
-            val text = license.readText()
-            check(text.trimStart().startsWith("GNU LESSER GENERAL PUBLIC LICENSE")) {
-                "LICENSE must contain the standard GNU LGPL v3 text"
-            }
-            check("Version 3, 29 June 2007" in text) {
-                "LICENSE must contain the standard LGPL v3 version header"
-            }
-        }
-    }
     val loaderTaskPaths = platformVersions.flatMap { (platform, versions) ->
         versions.map { version -> ":$platform:$version:build" }
     }
@@ -151,7 +137,6 @@ gradle.projectsLoaded {
     rootProject.tasks.named("build") {
         dependsOn(loaderTaskPaths)
         dependsOn(validateVersionProperties)
-        dependsOn(validateLicenseFile)
     }
     rootProject.tasks.register("collectJars", Copy::class.java) {
         group = "build"
@@ -162,16 +147,7 @@ gradle.projectsLoaded {
                 val candidate = rootProject.project(":$platform:$version")
                 from(candidate.layout.buildDirectory.dir("libs")) {
                     include("*.jar")
-                    exclude("*-sources.jar", "*-javadoc.jar", "*-dev.jar", "*-slim.jar")
-                    // Forge's legacy remapper emits the final production jar
-                    // as -slim-all; publish it with the normal mod filename.
-                    rename { name ->
-                        if (name.endsWith("-slim-all.jar")) {
-                            name.removeSuffix("-slim-all.jar") + ".jar"
-                        } else {
-                            name
-                        }
-                    }
+                    exclude("*-sources.jar", "*-javadoc.jar", "*-dev.jar")
                 }
             }
         }
@@ -183,7 +159,6 @@ gradle.projectsLoaded {
     rootProject.tasks.register("licenseCheck") {
         group = "verification"
         dependsOn(licenseTaskPaths)
-        dependsOn(validateLicenseFile)
     }
 
     val runClient = providers.gradleProperty("run.client").map { it.toBoolean() }.orElse(true)

@@ -39,8 +39,11 @@ dependencies {
 
 configureMixinSupport(MixinTarget.COMMON)
 
-if (!commonMod.unobfuscated) {
-    loom {
+loom {
+    val accessWidener = rootProject.file("common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener")
+    check(accessWidener.isFile) { "Missing Access Widener: ${accessWidener.path}" }
+    accessWidenerPath.set(accessWidener)
+    if (!commonMod.unobfuscated) {
         mixin {
             useLegacyMixinAp.set(true)
             defaultRefmapName.set("${commonMod.id}.refmap.json")

@@ -5,6 +5,17 @@ import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.maven
 
+fun minecraftVersionParts(version: String): List<Int> = version.substringBefore('-')
+    .split('.')
+    .map { it.toIntOrNull() ?: 0 }
+
+fun minecraftVersionAtLeast(version: String, major: Int, minor: Int, patch: Int = 0): Boolean {
+    val actual = minecraftVersionParts(version)
+    return actual[0] > major ||
+        (actual[0] == major && actual.getOrElse(1) { 0 } > minor) ||
+        (actual[0] == major && actual.getOrElse(1) { 0 } == minor && actual.getOrElse(2) { 0 } >= patch)
+}
+
 val Project.mod: ModData get() = ModData(this)
 fun Project.prop(key: String): String? = findProperty(key)?.toString()
 
