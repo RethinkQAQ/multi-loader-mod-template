@@ -25,6 +25,13 @@ extensions.getByName("license").withGroovyBuilder {
     setProperty("header", rootProject.file("HEADER.txt"))
     setProperty("skipExistingHeaders", true)
     setProperty("ignoreFailures", false)
+
+    "mapping" {
+        setProperty("java", "SLASHSTAR_STYLE")
+        setProperty("kotlin", "SLASHSTAR_STYLE")
+        setProperty("groovy", "SLASHSTAR_STYLE")
+        setProperty("gradle", "SLASHSTAR_STYLE")
+    }
     "include"("**/*.java")
     "include"("**/*.kt")
     "include"("**/*.kts")

@@ -123,10 +123,10 @@ Shared code can use Stonecutter preprocessing for breaking API changes. In the p
 
 ### Forge customization
 
-Forge keeps the native ForgeGradle entry points. The
-`multiloader-forge-conventions` plugin supplies version-aware defaults for
-ForgeGradle, common sources, Mixin launch arguments, JarJar and legacy
-remapping; project-specific changes belong in `forge/build.gradle.kts`:
+Forge keeps the native ForgeGradle entry points. Version-aware defaults for
+common sources, Mixin launch arguments, JarJar and legacy remapping are kept
+directly in `forge/build.gradle.kts`, so project-specific changes use the
+same file:
 
 ```kotlin
 minecraft {
