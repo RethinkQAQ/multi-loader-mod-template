@@ -16,9 +16,13 @@ dependencies {
         })
     }
     modImplementation("net.fabricmc:fabric-loader:${commonMod.dep("fabric-loader")}")
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${commonMod.dep("fabric-api")}")
-    if (!providers.gradleProperty("skipOptionalDependencies").isPresent) {
-        commonMod.depOrNull("modmenu")?.let { modLocalRuntime("com.terraformersmc:modmenu:$it") }
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${commonMod.dep("fabric-api")}") {
+        exclude(group = "net.fabricmc", module = "fabric-loader")
+    }
+    // Mod Menu is required for every Fabric version. Its older POMs may
+    // declare another loader version, so keep only the explicitly pinned one.
+    modLocalRuntime("com.terraformersmc:modmenu:${commonMod.dep("modmenu")}") {
+        exclude(group = "net.fabricmc", module = "fabric-loader")
     }
 }
 

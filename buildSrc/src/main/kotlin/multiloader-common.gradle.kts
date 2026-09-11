@@ -9,24 +9,25 @@ plugins {
     id("license-conventions")
 }
 
-val stonecutterGenerateTask = ":common:${commonMod.prop("minecraft_version")}:stonecutterGenerate"
 tasks.named("licenseFormat") {
     dependsOn(stonecutterGenerateTask)
 }
 
-val configuredJavaVersion = minecraftVersionParts(commonMod.mc).let { parts ->
-    val major = parts[0]
-    val minor = parts.getOrElse(1) { 0 }
-    val patch = parts.getOrElse(2) { 0 }
+val minecraftVersion = commonMod.minecraftVersion
+val configuredJavaVersion = minecraftVersion.let { version ->
     when {
-        major >= 26 -> 25
-        major == 1 && (minor > 20 || minor == 20 && patch >= 5) -> 21
-        major == 1 && minor >= 18 -> 17
-        major == 1 && minor >= 17 -> 16
+        version.major >= 26 -> 25
+        version.atLeast(1, 20, 5) -> 21
+        version.atLeast(1, 18) -> 17
+        version.atLeast(1, 17) -> 16
         else -> 8
     }
 }
-val mixinCompatibilityLevel = "JAVA_$configuredJavaVersion"
+val mixinCompatibilityLevel = if (loader == "forge" && configuredJavaVersion > 21) {
+    "JAVA_21"
+} else {
+    "JAVA_$configuredJavaVersion"
+}
 val buildSuffix = commonMod.propOrNull("build.number")?.trim()?.takeIf(String::isNotEmpty)
 version = listOfNotNull(commonMod.version, buildSuffix, "mc${commonMod.mc}").joinToString("-")
 // Stonecutter branches share the same Gradle project name (the MC version).
@@ -108,8 +109,8 @@ repositories {
 
 tasks.processResources {
     val resourcePackFormat = commonMod.propOrNull("resource_pack_format") ?: "15"
-    val usesMinorResourcePackFormat = minecraftVersionAtLeast(commonMod.mc, 26, 0) ||
-        minecraftVersionAtLeast(commonMod.mc, 1, 21, 11)
+    val usesMinorResourcePackFormat = minecraftVersion.atLeast(26, 0) ||
+        minecraftVersion.atLeast(1, 21, 11)
     val resourcePackMetadata = if (usesMinorResourcePackFormat) {
         "\"min_format\": [$resourcePackFormat, 0],\n    \"max_format\": [$resourcePackFormat, 0]"
     } else {

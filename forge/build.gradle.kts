@@ -14,12 +14,12 @@ plugins {
 
 apply(plugin = "dev.kikugie.fletching-table")
 
-val parts = minecraftVersionParts(commonMod.mc)
-val major = parts.getOrElse(0) { 0 }
-val minor = parts.getOrElse(1) { 0 }
-val patch = parts.getOrElse(2) { 0 }
+val minecraftVersion = commonMod.minecraftVersion
+val major = minecraftVersion.major
+val minor = minecraftVersion.minor
+val patch = minecraftVersion.patch
 val legacyObfuscation = major == 1 && (minor < 20 || minor == 20 && patch <= 4)
-val supportsJarJar = minecraftVersionAtLeast(commonMod.mc, 1, 17) || major >= 26
+val supportsJarJar = minecraftVersion.atLeast(1, 17) || major >= 26
 if (supportsJarJar) pluginManager.apply("net.minecraftforge.jarjar")
 
 configureMixinSupport(MixinTarget.FORGE)
@@ -71,7 +71,7 @@ extensions.getByName("minecraft").withGroovyBuilder {
     "runs" {
         fun registerRun(name: String, client: Boolean) {
             "create"(name) {
-                if (minecraftVersionAtLeast(commonMod.mc, 1, 17) || major >= 26) {
+                if (minecraftVersion.atLeast(1, 17) || major >= 26) {
                     "jvmArgs"("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
                 }
                 "systemProperties"(mapOf("forge.logging.markers" to "SCAN,REGISTRIES,REGISTRYDUMP", "forge.logging.console.level" to "debug"))

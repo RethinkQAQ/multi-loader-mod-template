@@ -65,7 +65,7 @@ fun Project.configureMixinSupport(target: MixinTarget) {
         }
         MixinTarget.FORGE -> {
             dependencies.add("compileOnly", "org.spongepowered:mixin:$MIXIN_VERSION")
-            val minecraftMinor = commonMod.mc.split('.').getOrNull(1)?.toIntOrNull() ?: 0
+            val minecraftMinor = commonMod.minecraftVersion.minor
             if (minecraftMinor >= 17) {
                 dependencies.add("implementation", "io.github.llamalad7:mixinextras-forge:$MIXIN_EXTRAS_VERSION")
             }

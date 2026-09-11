@@ -8,13 +8,10 @@ plugins {
 stonecutter {
     // Minecraft switched the vanilla logging API from Log4j2 to SLF4J in 1.18.2.
     // Keep shared sources on the modern API and rewrite them for older nodes.
-    replacements.string(stonecutter.eval(commonMod.mc, "<=1.17.1")) {
+    val legacyLogging = stonecutter.eval(commonMod.mc, "<=1.17.1")
+    replacements.string(legacyLogging) {
         replace("import org.slf4j.LoggerFactory;", "import org.apache.logging.log4j.LogManager;")
-    }
-    replacements.string(stonecutter.eval(commonMod.mc, "<=1.17.1")) {
         replace("import org.slf4j.Logger;", "import org.apache.logging.log4j.Logger;")
-    }
-    replacements.string(stonecutter.eval(commonMod.mc, "<=1.17.1")) {
         replace("LoggerFactory.getLogger", "LogManager.getLogger")
     }
 }
@@ -59,12 +56,11 @@ val commonResources = configurations.consumable("commonResources") {
     attributes.attribute(commonSourceKind, "resources")
 }
 
-val generatedMain = layout.buildDirectory.dir("generated/stonecutter/main")
 artifacts {
-    add(commonJava.name, generatedMain.map { it.dir("java") }) {
-        builtBy(tasks.named("stonecutterGenerate"))
+    add(commonJava.name, stonecutterGeneratedMain.map { it.dir("java") }) {
+        builtBy(stonecutterGenerateTask)
     }
-    add(commonResources.name, generatedMain.map { it.dir("resources") }) {
-        builtBy(tasks.named("stonecutterGenerate"))
+    add(commonResources.name, stonecutterGeneratedMain.map { it.dir("resources") }) {
+        builtBy(stonecutterGenerateTask)
     }
 }

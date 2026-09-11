@@ -1,19 +1,26 @@
 import dev.kikugie.stonecutter.build.StonecutterBuildExtension
-import dev.kikugie.stonecutter.controller.StonecutterControllerExtension
+import org.gradle.api.file.Directory
 import org.gradle.api.Project
 import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Sync
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.maven
 
-fun minecraftVersionParts(version: String): List<Int> = version.substringBefore('-')
-    .split('.')
-    .map { it.toIntOrNull() ?: 0 }
+class MinecraftVersionInfo(val raw: String) {
+    private val parts = raw.substringBefore('-')
+        .split('.')
+        .map { it.toIntOrNull() ?: 0 }
 
-fun minecraftVersionAtLeast(version: String, major: Int, minor: Int, patch: Int = 0): Boolean {
-    val actual = minecraftVersionParts(version)
-    return actual[0] > major ||
-        (actual[0] == major && actual.getOrElse(1) { 0 } > minor) ||
-        (actual[0] == major && actual.getOrElse(1) { 0 } == minor && actual.getOrElse(2) { 0 } >= patch)
+    val major: Int get() = parts.getOrElse(0) { 0 }
+    val minor: Int get() = parts.getOrElse(1) { 0 }
+    val patch: Int get() = parts.getOrElse(2) { 0 }
+    val isUnobfuscated: Boolean get() = major >= 26
+
+    fun atLeast(major: Int, minor: Int, patch: Int = 0): Boolean =
+        this.major > major ||
+            (this.major == major && this.minor > minor) ||
+            (this.major == major && this.minor == minor && this.patch >= patch)
 }
 
 val Project.mod: ModData get() = ModData(this)
@@ -25,11 +32,16 @@ fun RepositoryHandler.strictMaven(url: String, alias: String, vararg groups: Str
 }
 
 val Project.stonecutterBuild get() = extensions.getByType<StonecutterBuildExtension>()
-val Project.stonecutterController get() = extensions.getByType<StonecutterControllerExtension>()
-val Project.common get() = requireNotNull(stonecutterBuild.node.sibling("common")) { "No common project for $project" }
 val Project.commonProject get() = rootProject.project(stonecutterBuild.current.project)
 val Project.commonMod get() = commonProject.mod
 val Project.loader: String? get() = prop("loader")
+val Project.stonecutterGeneratedMain: Provider<Directory>
+    get() = stonecutterBuild.tasks.generatedSourcesDir.map { it.dir("main") }
+@Suppress("OPT_IN_USAGE")
+val Project.stonecutterGenerateTask: org.gradle.api.tasks.TaskProvider<Sync>
+    get() = requireNotNull(stonecutterBuild.tasks.generate["main"]) {
+        "Stonecutter did not register a generate task for the main source set in $project"
+    }
 
 @JvmInline
 value class ModData(private val project: Project) {
@@ -42,8 +54,8 @@ value class ModData(private val project: Project) {
     val license: String get() = modProp("license")
     val github: String get() = modProp("github")
     val mc: String get() = prop("minecraft_version")
-    val unobfuscated: Boolean
-        get() = mc.substringBefore('-').split('.').firstOrNull()?.toIntOrNull()?.let { it >= 26 } == true
+    val minecraftVersion: MinecraftVersionInfo get() = MinecraftVersionInfo(mc)
+    val unobfuscated: Boolean get() = minecraftVersion.isUnobfuscated
 
     fun propOrNull(key: String) = project.prop(key)?.takeIf(String::isNotBlank)
     fun prop(key: String) = requireNotNull(propOrNull(key)) { "Missing '$key'" }
