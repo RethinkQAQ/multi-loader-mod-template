@@ -1,65 +1,97 @@
-import dev.kikugie.fletching_table.extension.FletchingTableExtension
+import com.rethinkqaq.build.aw2at.AccessWidenerConverter
 import org.gradle.api.Project
-import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.api.DefaultTask
 import org.gradle.api.tasks.TaskProvider
-import org.gradle.api.tasks.Sync
-import org.gradle.kotlin.dsl.getByType
+import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.named
 import org.gradle.language.jvm.tasks.ProcessResources
 
-/** Convert only this node's AW before Minecraft dependencies are transformed. */
-fun Project.configureAccessConversion(packageOutput: Boolean = true): TaskProvider<ProcessResources> {
-    pluginManager.apply("dev.kikugie.fletching-table")
-    val aw = rootProject.file("common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener")
-    check(aw.isFile) { "Missing Access Widener: $aw" }
+private val accessFormat = Attribute.of("com.rethinkqaq.access-format", String::class.java)
 
-    // alpha.22 only recognizes 'named' in its lexer. In unobfuscated
-    // Minecraft these are already Mojang names: adapt the header on a build
-    // copy only, never rename classes, members or descriptors.
-    val conversionInput: Any = if (commonMod.unobfuscated) {
-        tasks.register("prepareAccessWidener", Sync::class.java) {
-            from(aw)
-            into(layout.buildDirectory.dir("generated/access-converter/input"))
-            filter { line: String ->
-                line.replace(Regex("^(\\s*accessWidener\\s+v[12]\\s+)official(\\s*(?:#.*)?)$"), "$1named$2")
-            }
-        }
-    } else aw.parentFile
+data class LegacyForgeAccessMappings(
+    val commonMappings: Any,
+    val forgeMappings: Any
+)
 
-    // A resource-only source set gives Fletching Table its supported public
-    // processResources integration without depending on main classes/refmaps.
-    val access = extensions.getByType<SourceSetContainer>().create("accessTransformer") {
-        resources.setSrcDirs(listOf(conversionInput))
-        resources.include(aw.name)
-    }
-    extensions.getByType<FletchingTableExtension>().accessConverter.register(access.name) {
-        add(aw.name)
-    }
-    return tasks.named<ProcessResources>(access.processResourcesTaskName) {
-        inputs.file(aw)
-        doFirst {
-            // Fletching Table converts syntax, not mappings. The template uses
-            // Mojmap in named environments and Mojang official names in 26.x.
-            val expected = if (commonMod.unobfuscated) "official" else "named"
-            val header = aw.useLines { lines ->
-                lines.map { it.substringBefore('#').trim() }.firstOrNull(String::isNotEmpty)
-            }
-            check(header?.split(Regex("\\s+"))?.lastOrNull() == expected) {
-                "Expected $expected Mojang names in $aw; AW-to-AT conversion does not remap names"
-            }
+/**
+ * Resolves the selected AW through a cacheable artifact transform. The returned
+ * file collection retains Gradle's resolution relationship, so it can be used
+ * both as the Forge AT transform input and as a jar resource.
+ */
+fun Project.resolveAccessTransformer(
+    accessWidener: java.io.File,
+    namespace: String,
+    legacyMappings: LegacyForgeAccessMappings? = null
+): org.gradle.api.file.FileCollection {
+    check(accessWidener.isFile) { "Missing Access Widener: $accessWidener" }
+
+    dependencies.artifactTypes.maybeCreate("accesswidener").attributes
+        .attribute(accessFormat, "access-widener")
+    dependencies.registerTransform(AccessWidenerAtTransform::class.java) {
+        from.attribute(accessFormat, "access-widener")
+        to.attribute(accessFormat, "access-transformer")
+        parameters.namespace.set(namespace)
+        parameters.remapForLegacyForge.set(legacyMappings != null)
+        legacyMappings?.let { mappings ->
+            parameters.commonMappings.from(mappings.commonMappings)
+            parameters.forgeMappings.from(mappings.forgeMappings)
         }
-        doLast {
-            val at = destinationDir.resolve("META-INF/accesstransformer.cfg")
-            check(at.isFile) { "AW conversion produced no AT for $aw" }
-            val hasRules = aw.readLines().map { it.substringBefore('#').trim() }
-                .any { it.isNotEmpty() && !Regex("^accessWidener\\s").containsMatchIn(it) }
-            check(!hasRules || at.readText().lineSequence().any { it.substringBefore('#').isNotBlank() }) {
-                "Non-empty AW produced an empty AT: $aw"
-            }
-        }
-    }.also { conversion ->
-        if (packageOutput) tasks.named<ProcessResources>("processResources") { from(conversion) }
     }
+
+    val input = configurations.create("accessWidenerToAccessTransformer") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+    }
+    dependencies.add(input.name, files(accessWidener))
+    return input.incoming.artifactView {
+        attributes.attribute(accessFormat, "access-transformer")
+    }.files
+}
+
+abstract class ConvertAccessWidenerToAt : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val accessWidener: RegularFileProperty
+
+    @get:Input
+    abstract val namespace: Property<String>
+
+    @get:OutputFile
+    abstract val output: RegularFileProperty
+
+    @TaskAction
+    fun convert() {
+        AccessWidenerConverter.convert(
+            accessWidener.get().asFile,
+            output.get().asFile,
+            namespace.get()
+        )
+    }
+}
+
+/** Task-backed variant used by ModDevGradle for both compile AT and packaging. */
+fun Project.configureAccessConversion(): TaskProvider<ConvertAccessWidenerToAt> {
+    val accessWidener = rootProject.file(
+        "common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener"
+    )
+    val task = tasks.register<ConvertAccessWidenerToAt>("convertAccessWidenerToAt") {
+        this.accessWidener.set(accessWidener)
+        namespace.set(if (commonMod.unobfuscated) "official" else "named")
+        output.set(layout.buildDirectory.file("generated/access-transformer/META-INF/accesstransformer.cfg"))
+    }
+    tasks.named<ProcessResources>("processResources") {
+        from(task.flatMap { it.output }) { into("META-INF") }
+    }
+    return task
 }
 
 /** Remap an already converted AT using public mapping/AT libraries. */

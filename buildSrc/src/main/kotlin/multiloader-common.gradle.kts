@@ -109,10 +109,11 @@ repositories {
 
 tasks.processResources {
     val resourcePackFormat = commonMod.propOrNull("resource_pack_format") ?: "15"
+    val resourcePackFormatMinor = commonMod.propOrNull("resource_pack_format_minor") ?: "0"
     val usesMinorResourcePackFormat = minecraftVersion.atLeast(26, 0) ||
         minecraftVersion.atLeast(1, 21, 11)
     val resourcePackMetadata = if (usesMinorResourcePackFormat) {
-        "\"min_format\": [$resourcePackFormat, 0],\n    \"max_format\": [$resourcePackFormat, 0]"
+        "\"min_format\": [$resourcePackFormat, $resourcePackFormatMinor],\n    \"max_format\": [$resourcePackFormat, $resourcePackFormatMinor]"
     } else {
         "\"pack_format\": $resourcePackFormat"
     }

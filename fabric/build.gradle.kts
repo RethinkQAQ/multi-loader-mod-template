@@ -3,6 +3,10 @@ plugins {
     id("fabric-loom-compat")
 }
 
+val accessWidener = rootProject.file(
+    "common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener"
+)
+
 dependencies {
     minecraft("com.mojang:minecraft:${commonMod.mc}")
     if (!commonMod.unobfuscated) {
@@ -29,7 +33,6 @@ dependencies {
 configureMixinSupport(MixinTarget.FABRIC)
 
 loom {
-    val accessWidener = rootProject.file("common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener")
     check(accessWidener.isFile) { "Missing Access Widener: ${accessWidener.path}" }
     accessWidenerPath.set(accessWidener)
     if (!commonMod.unobfuscated) {
@@ -62,7 +65,7 @@ loom {
 }
 
 tasks.processResources {
-    from(rootProject.file("common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener")) {
+    from(accessWidener) {
         rename { "${commonMod.id}.accesswidener" }
     }
 }

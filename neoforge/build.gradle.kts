@@ -1,6 +1,6 @@
 plugins {
     id("multiloader-loader")
-    id("net.neoforged.moddev") version "2.0.143"
+    id("net.neoforged.moddev") version "2.0.148"
 }
 
 configureMixinSupport(MixinTarget.NEOFORGE)
@@ -9,7 +9,7 @@ val convertedAccess = configureAccessConversion()
 
 neoForge {
     version = commonMod.dep("neoforge")
-    accessTransformers.from(convertedAccess.map { it.destinationDir.resolve("META-INF/accesstransformer.cfg") })
+    accessTransformers.from(convertedAccess.flatMap { it.output })
     if (!commonMod.unobfuscated && !providers.gradleProperty("skipOptionalDependencies").isPresent) {
         commonMod.depOrNull("parchment")?.let { parchmentVersion ->
             parchment {

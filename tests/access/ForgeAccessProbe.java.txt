@@ -1,0 +1,24 @@
+package com.rethinkqaq.modtemplate;
+
+import net.minecraft.core.Vec3i;
+import net.minecraft.world.phys.Vec3;
+
+// Temporary Forge-source acceptance fixture. Copy into Forge sources and
+// remove after testing.
+public final class ForgeAccessProbe extends Vec3 {
+    public ForgeAccessProbe() { super(1, 2, 3); }
+
+    @Override
+    public double x() { return 7; }
+
+    public static void verify() {
+        Vec3i position = new Vec3i(1, 2, 3);
+        position.x = 5;
+        ForgeAccessProbe vector = new ForgeAccessProbe();
+        vector.x = 9;
+        if (position.getX() != 5 || vector.x != 9 || vector.x() != 7) {
+            throw new AssertionError("Forge Access Transformer did not apply");
+        }
+        Constants.LOG.info("ForgeAccessProbe passed: accessible, extendable, mutable");
+    }
+}
