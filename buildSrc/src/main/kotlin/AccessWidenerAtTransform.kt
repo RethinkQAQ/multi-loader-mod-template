@@ -1,4 +1,4 @@
-import com.rethinkqaq.build.aw2at.AccessWidenerConverter
+import com.rethinkqaq.gradle.aw2at.AccessWidenerConverter
 import net.minecraftforge.srgutils.INamedMappingFile
 import net.minecraftforge.srgutils.IMappingFile
 import org.gradle.api.artifacts.transform.CacheableTransform

@@ -1,4 +1,4 @@
-import com.rethinkqaq.build.aw2at.AccessWidenerConverter
+import com.rethinkqaq.gradle.aw2at.AccessWidenerConverter
 import org.gradle.api.Project
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.RegularFileProperty

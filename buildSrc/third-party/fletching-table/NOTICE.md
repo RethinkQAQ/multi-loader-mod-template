@@ -1,5 +1,5 @@
 The Access Widener lexer, parser, and Access Transformer conversion model in
-`com.rethinkqaq.build.aw2at` are adapted from Fletching Table 0.1.0-alpha.22
+`com.rethinkqaq.gradle.aw2at` are adapted from Fletching Table 0.1.0-alpha.22
 by KikuGie. Upstream source artifact:
 
 `https://maven.kikugie.dev/releases/dev/kikugie/fletching-table/0.1.0-alpha.22/fletching-table-0.1.0-alpha.22-sources.jar`
