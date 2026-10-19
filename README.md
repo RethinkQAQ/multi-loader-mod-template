@@ -153,9 +153,44 @@ dependencies {
 Gradle dependencies provide classes to the compiler and development runtime;
 declare the corresponding runtime relationship in
 `forge/src/main/resources/META-INF/mods.toml`. Use `jarJar(...)` only for a
-library intentionally embedded in the final artifact. Forge-specific Mixins,
-Access Transformers and version-specific resources remain ordinary files under
+library intentionally embedded in the final artifact. Forge-specific Mixins
+and version-specific resources remain ordinary files under
 `forge/src/main/resources` or `forge/versions/<version>/src/main/resources`.
+
+### Access widening (Fabric, Forge and NeoForge)
+
+Maintain one file per Minecraft version:
+`common/src/main/resources/accesswideners/<version>-<modId>.accesswidener`.
+Use Mojang names with `accessWidener v2 named` before 26.x, and
+`accessWidener v2 official` for 26.x. `named` here means the template's
+Mojmap development namespace, not Yarn or intermediary names.
+
+Common and Fabric Loom apply that AW directly. Fabric packages only the selected
+file as `<modId>.accesswidener`. Forge and NeoForge use Fletching Table's public
+`accessConverter` API to convert that file to `META-INF/accesstransformer.cfg`.
+Fletching Table converts access syntax; it does **not** remap member names.
+The pinned alpha.22 converter recognizes only `named` headers. For 26.x,
+`prepareAccessWidener` changes only the header of a build-directory copy to
+`named`; the original AW stays `official`, and all Mojang member names and
+descriptors remain unchanged. This is header compatibility, not mapping conversion.
+Stonecutter processes versioned source code independently of this conversion.
+
+The resource-only `accessTransformer` source set supplies
+`processAccessTransformerResources`. Its output is consumed both by platform
+packaging and by Minecraft dependency transformation. Forge uses the official
+AccessTransformers Gradle artifact transform, because ForgeGradle 7's Mavenizer
+AT option reads files during configuration, before generated files exist.
+The build-only processor is pinned to AccessTransformers 8.2.17 so its ASM can
+read Java 25 classes. Forge 1.16.x also runs `remapAccessTransformer`: public
+Loom/Forge mappings are composed through their obfuscated namespace, and
+Cadix AT/Lorenz remaps the converted AT to Forge's legacy packages and members.
+There is no handwritten list of renamed Minecraft symbols.
+NeoForge ModDevGradle consumes the task-backed AT directly. No handwritten AT,
+placeholder AT, or extra runtime mod is required. Header-only AW files are valid;
+a missing conversion output or empty output from a nonempty AW fails the build.
+
+For a real permission test, see [the removable acceptance fixture](tests/access/README.md).
+An ordinary build with header-only AW files does not prove that permissions changed.
 
 ## CI and releases
 

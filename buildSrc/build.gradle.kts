@@ -19,4 +19,7 @@ dependencies {
     implementation("net.minecraftforge:renamer-gradle:1.1.2")
     implementation("com.github.hierynomus.license:com.github.hierynomus.license.gradle.plugin:0.16.1")
     implementation("dev.kikugie:fletching-table:0.1.0-alpha.22")
+    implementation("net.minecraftforge:srgutils:0.4.15")
+    implementation("org.cadixdev:at:0.1.0-rc1")
+    implementation("org.cadixdev:lorenz:0.5.7")
 }

@@ -1,0 +1,4 @@
+# Append below the existing version-specific AW header. Do not change its namespace.
+accessible field net/minecraft/core/Vec3i x I
+mutable field net/minecraft/world/phys/Vec3 x D
+extendable method net/minecraft/world/phys/Vec3 x ()D

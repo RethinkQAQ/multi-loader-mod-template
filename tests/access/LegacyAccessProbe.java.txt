@@ -1,0 +1,18 @@
+package com.rethinkqaq.modtemplate;
+
+import net.minecraft.util.math.vector.Vector3i;
+import net.minecraft.util.math.vector.Vector3d;
+
+// Forge 1.16.5 uses these legacy packages instead of Loom's Vec3i/Vec3 names.
+public final class LegacyAccessProbe extends Vector3d {
+    public LegacyAccessProbe() { super(1, 2, 3); }
+    @Override public double x() { return 7; }
+    public static void verify() {
+        Vector3i position = new Vector3i(1, 2, 3);
+        position.x = 5;
+        LegacyAccessProbe vector = new LegacyAccessProbe();
+        vector.x = 9;
+        if (position.getX() != 5 || vector.x != 9 || vector.x() != 7) throw new AssertionError();
+        Constants.LOG.info("AccessProbe passed: accessible, extendable, mutable");
+    }
+}
