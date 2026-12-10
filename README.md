@@ -78,6 +78,11 @@ Add the version-specific loader, mapping, Fabric API, Forge/NeoForge, Parchment 
 
 The project automatically selects the Java toolchain required by each Minecraft version while Gradle itself may run on a newer JDK. Minecraft `26.1+` uses the unobfuscated build path; older nodes use their normal mappings and optional Parchment configuration.
 
+Minecraft `26.4` is currently enabled for Fabric only. Its Fabric development
+toolchain uses Loom `1.19-SNAPSHOT`, Gradle `9.8.0`, Fabric Loader `0.20.1` and
+Fabric API `0.169.3+26.4`. The development-only Mod Menu dependency is
+currently `22.0.0-rc.1`.
+
 ## Add an independent JVM module
 
 License configuration is provided by the reusable `license-conventions` plugin

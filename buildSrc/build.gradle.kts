@@ -14,7 +14,7 @@ repositories {
 
 dependencies {
     implementation("dev.kikugie:stonecutter:0.9.8")
-    implementation("net.fabricmc:fabric-loom:1.18.4")
+    implementation("net.fabricmc:fabric-loom:1.19-SNAPSHOT")
     implementation("net.minecraftforge:jarjar-gradle:0.2.3")
     implementation("net.minecraftforge:renamer-gradle:1.1.2")
     implementation("com.github.hierynomus.license:com.github.hierynomus.license.gradle.plugin:0.16.1")
