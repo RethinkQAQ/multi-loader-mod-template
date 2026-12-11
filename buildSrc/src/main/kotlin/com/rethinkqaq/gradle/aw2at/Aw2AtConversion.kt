@@ -3,30 +3,30 @@ package com.rethinkqaq.gradle.aw2at
 
 import com.rethinkqaq.gradle.aw2at.AwTokenType.*
 
-private val AwTokenType.mutability
-    get() = if (this == EXTENDABLE) MUTABLE else this
+private val AwTokenType.classVisibility
+    get() = if (this == EXTENDABLE) ACCESSIBLE else this
 
 internal fun AccessTransformer.collect(): String {
     val classes = mutableMapOf<String, AccessTransformer.ClassEntry>()
-    val methods = mutableMapOf<String, AccessTransformer.MethodEntry>()
-    val fields = mutableMapOf<String, AccessTransformer.FieldEntry>()
+    val methods = mutableMapOf<Triple<String, String, String>, AccessTransformer.MethodEntry>()
+    val fields = mutableMapOf<Pair<String, String>, AccessTransformer.FieldEntry>()
 
     for (it in entries) when (it) {
         is AccessTransformer.ClassEntry -> classes.compute(it.className) { _, old ->
-            it.copy(visibility = it.visibility.mutability).merge(old)
+            it.copy(visibility = it.visibility.classVisibility).merge(old)
         }
 
         is AccessTransformer.FieldEntry -> {
-            val field = fields.compute(it.className + it.fieldName) { _, old -> it.merge(old) }
+            val field = fields.compute(it.className to it.fieldName) { _, old -> it.merge(old) }
             if (field!!.visibility != MUTABLE) classes.compute(it.className) { _, old ->
-                AccessTransformer.ClassEntry(field.visibility.mutability, false, it.className).merge(old)
+                AccessTransformer.ClassEntry(field.visibility.classVisibility, false, it.className).merge(old)
             }
         }
 
         is AccessTransformer.MethodEntry -> {
-            val method = methods.compute(it.className + it.methodName + it.methodDesc) { _, old -> it.merge(old) }
+            val method = methods.compute(Triple(it.className, it.methodName, it.methodDesc)) { _, old -> it.merge(old) }
             classes.compute(it.className) { _, old ->
-                AccessTransformer.ClassEntry(method!!.visibility.mutability, method.nonFinal, it.className).merge(old)
+                AccessTransformer.ClassEntry(method!!.visibility.classVisibility, method.nonFinal, it.className).merge(old)
             }
         }
     }

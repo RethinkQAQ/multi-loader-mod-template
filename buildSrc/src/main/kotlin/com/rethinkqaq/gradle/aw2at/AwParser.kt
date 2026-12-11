@@ -22,6 +22,8 @@ private const val MISSING_ELEMENT_NAME = "Expected element name"
 private const val MISSING_ELEMENT_DESC = "Expected element descriptor"
 
 private const val MISSING_RETURN_TYPE = "Expected method return type"
+private const val INVALID_METHOD_DESCRIPTOR = "Invalid or incomplete method descriptor"
+private val METHOD_DESCRIPTOR = Regex("\\((?:\\[{0,255}[BCDFIJSZ]|\\[{0,255}L[^.;\\[()/\\s]+(?:/[^.;\\[()/\\s]+)*;)*\\)(?:V|\\[{0,255}[BCDFIJSZ]|\\[{0,255}L[^.;\\[()/\\s]+(?:/[^.;\\[()/\\s]+)*;)")
 
 internal class AwParser(private val lexer: AwLexer) {
     private var hasFailed = false
@@ -165,9 +167,10 @@ internal class AwParser(private val lexer: AwLexer) {
         var state = 0
         while (!lexer.isDone) {
             state = consumeMethodDescriptor(state, this)
-                .also { if (it < 0 || it == 3) break }
+            if (state < 0 || state == 3) break
             lexer.advance()
         }
+        if (state != 3 || !METHOD_DESCRIPTOR.matches(this)) report(INVALID_METHOD_DESCRIPTOR)
     }
 
     /**
@@ -181,7 +184,7 @@ internal class AwParser(private val lexer: AwLexer) {
      * ```
      */
     private fun consumeMethodDescriptor(state: Int, builder: StringBuilder): Int = when (lexer.tokenType) {
-        WHITESPACE -> state
+        WHITESPACE -> state.also { report(INVALID_METHOD_DESCRIPTOR) }
         LINE_BREAK, EOF -> (-1).also { handleIncompleteDescriptor(state) }
 
         LB if (state == 0) -> 1.also {

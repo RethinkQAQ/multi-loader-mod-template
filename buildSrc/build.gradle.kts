@@ -21,4 +21,5 @@ dependencies {
     implementation("net.minecraftforge:srgutils:0.4.15")
     implementation("org.cadixdev:at:0.1.0-rc1")
     implementation("org.cadixdev:lorenz:0.5.7")
+    testImplementation(kotlin("test-junit"))
 }
